@@ -2,16 +2,16 @@
   let player;
   let hls;
   let activeRequest = 0;
-  let preparedPath;
+  let preparedSource;
   let pendingPlaybackWork = 0;
 
   window.isOutputPlaybackBusy = () => Boolean(player?.dialog.open || pendingPlaybackWork);
 
-  async function release(path) {
-    if (!path) return;
+  async function release(source) {
+    if (!source) return;
     pendingPlaybackWork += 1;
     try {
-      await window.__TAURI__.core.invoke('release_player', { path });
+      await window.__TAURI__.core.invoke('release_player', source);
     } finally {
       pendingPlaybackWork -= 1;
     }
@@ -138,8 +138,8 @@
       video.removeAttribute('src');
       video.load();
       renderControls();
-      void release(preparedPath).catch(() => {});
-      preparedPath = null;
+      void release(preparedSource).catch(() => {});
+      preparedSource = null;
     });
     video.addEventListener('error', () => {
       if (dialog.open) showError(i18n.t('cannotPlay'));
@@ -164,10 +164,10 @@
       const source = await invoke('prepare_player', { path });
       const media = source.path;
       if (request !== activeRequest || !player.dialog.open) {
-        await release(media);
+        await release(source);
         return;
       }
-      preparedPath = media;
+      preparedSource = source;
       const isHls = media.toLowerCase().endsWith('.m3u8');
       const asset = source.url || convertFileSrc(media);
       // Keep path boundaries so the manifest can address its adjacent segments and key.

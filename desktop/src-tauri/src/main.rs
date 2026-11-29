@@ -831,11 +831,18 @@ fn player_source(state: &AppState, path: PathBuf) -> Result<PlayerSource, String
 }
 
 #[tauri::command]
-async fn release_player(app: AppHandle, path: PathBuf) -> Result<(), String> {
+async fn release_player(app: AppHandle, path: PathBuf, url: Option<String>) -> Result<(), String> {
     async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         #[cfg(target_os = "linux")]
-        lock(&state.playback_streams).remove(&path);
+        if let Some(url) = url {
+            let mut streams = lock(&state.playback_streams);
+            if streams.get(&path).is_some_and(|stream| stream.url == url) {
+                streams.remove(&path);
+            }
+        }
+        #[cfg(windows)]
+        let _ = url;
         let directory = lock(&state.playback_directories).remove(&path);
         drop(directory);
     })
