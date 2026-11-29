@@ -33,10 +33,11 @@ version=$(sed -n 's/^  "version": "\([0-9.]*\)",$/\1/p' tauri.conf.json)
 bundle="${CARGO_TARGET_DIR:-target}/release/bundle"
 for package in appimage deb rpm; do
   case "$package" in
-    appimage) extension=AppImage ;;
-    deb|rpm) extension=$package ;;
+    appimage) extension=AppImage; pattern="*_${version}_*.AppImage" ;;
+    deb) extension=deb; pattern="*_${version}_*.deb" ;;
+    rpm) extension=rpm; pattern="*-${version}-*.rpm" ;;
   esac
-  mapfile -t assets < <(find "$bundle/$package" -maxdepth 1 -type f -name "*.$extension")
+  mapfile -t assets < <(find "$bundle/$package" -maxdepth 1 -type f -name "$pattern")
   if [[ ${#assets[@]} != 1 ]]; then
     printf 'Expected one %s bundle for version %s.\n' "$extension" "$version" >&2
     exit 1

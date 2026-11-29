@@ -41,32 +41,79 @@ jobs:
           printf '%s  %s\n' 6864602a34292aa6f2ad40ae019eebe5c1064d6c623fe20696a8a8974067e60b "$RUNNER_TEMP/tauri.tgz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/tauri.tgz" -C "$HOME/.cargo/bin"
           cargo tauri --version
-      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      - name: Restore Linux FFmpeg build
+        id: ffmpeg-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
             desktop/installer/.cache/linux-sources
             desktop/src-tauri/ffmpeg
           key: linux-ffmpeg-x64-${{ runner.os }}-${{ hashFiles('desktop/installer/prepare-ffmpeg-linux.sh') }}
+      - name: Restore Rust build
+        id: rust-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.cargo/registry
+            desktop/src-tauri/target/release
+            !desktop/src-tauri/target/release/bundle
+          key: linux-rust-22.04-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: linux-rust-22.04-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}-
       - name: Build and test the three packages
+        id: build
         run: bash desktop/installer/build-linux.sh
+      - name: Save Linux FFmpeg build
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            desktop/installer/.cache/linux-sources
+            desktop/src-tauri/ffmpeg
+          key: ${{ steps.ffmpeg-cache.outputs.cache-primary-key }}
+      - name: Save Rust build
+        if: steps.rust-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ~/.cargo/registry
+            desktop/src-tauri/target/release
+            !desktop/src-tauri/target/release/bundle
+          key: ${{ steps.rust-cache.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: video-converter-linux-x64
+          path: desktop/dist/VideoConverter-*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
       - name: Install desktop test driver
+        id: driver
         run: cargo install tauri-driver --version 2.2.0 --locked --target-dir "$RUNNER_TEMP/tauri-driver-target"
-      - name: Run AppImage and DEB desktop smoke tests
+      - name: Run AppImage desktop smoke test
         env:
           APPIMAGE_EXTRACT_AND_RUN: 1
           GDK_BACKEND: x11
         run: |
           appimage=$(realpath desktop/dist/*.AppImage)
-          deb=$(realpath desktop/dist/*.deb)
           ffmpeg=$(realpath desktop/src-tauri/ffmpeg/ffmpeg)
           dbus-run-session -- xvfb-run -a python3 desktop/installer/smoke-linux.py "$appimage" "$ffmpeg"
+      - name: Run DEB desktop smoke test
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.driver.outcome == 'success' }}
+        env:
+          GDK_BACKEND: x11
+        run: |
+          deb=$(realpath desktop/dist/*.deb)
+          ffmpeg=$(realpath desktop/src-tauri/ffmpeg/ffmpeg)
           sudo apt-get install -y "$deb"
           dbus-run-session -- xvfb-run -a python3 desktop/installer/smoke-linux.py /usr/bin/video-converter "$ffmpeg"
       - name: Install and check RPM on Fedora
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           docker run --rm --volume "$PWD/desktop/dist:/packages:ro" fedora:44 bash -euc '
             dnf -y install /packages/VideoConverter-*-linux-x64.rpm
             rpm -V video-converter
+            ldd /usr/bin/video-converter > /tmp/linked-libraries
+            if grep -F "not found" /tmp/linked-libraries; then exit 1; fi
             ffmpeg=$(rpm -ql video-converter | grep "/ffmpeg/ffmpeg$")
             "$ffmpeg" -hide_banner -encoders > /tmp/encoders
             for encoder in libx264 libvpx-vp9 libopus aac; do
@@ -75,13 +122,6 @@ jobs:
             "$ffmpeg" -hide_banner -loglevel error -f lavfi -i testsrc2=s=160x90:r=25 -t 1 \
               -c:v libx264 /tmp/output.mp4
           '
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: video-converter-linux-x64
-          path: desktop/dist/VideoConverter-*
-          compression-level: 0
-          if-no-files-found: error
-          retention-days: 14
 
   windows-x64:
     name: Windows x64 installer

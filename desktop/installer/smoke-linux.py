@@ -1,6 +1,7 @@
 """Exercise the packaged app in a real WebKitGTK window with a generated video."""
 
 import json
+from http.client import HTTPException
 import os
 from pathlib import Path
 import subprocess
@@ -37,7 +38,7 @@ def wait_until(test, description, seconds=30):
 def ready():
     try:
         return request("GET", "/status").get("ready")
-    except (URLError, RuntimeError):
+    except (URLError, RuntimeError, HTTPException):
         return False
 
 
@@ -58,6 +59,10 @@ def app_smoke(session, folders, ffmpeg):
     wait_until(lambda: js("return document.documentElement.dir === 'ltr' && document.documentElement.lang === 'en'"),
                "English left-to-right layout")
     js("document.querySelector('#conversion-nav').click();")
+    js("if (window.Hls) { const trigger = Hls.prototype.trigger; "
+       "Hls.prototype.trigger = function(event, data) { "
+       "if (event === Hls.Events.ERROR && data.fatal) window.smokeHlsError = data.details; "
+       "return trigger.call(this, event, data); }; }")
 
     for output_format in ("hls", "mp4", "webm"):
         folder, video = folders[output_format]
@@ -97,14 +102,15 @@ def app_smoke(session, folders, ffmpeg):
             else:
                 assert archive.namelist() == [f"{package.stem}.{output_format}"], archive.namelist()
 
-        js("document.querySelector('#queue-list .play-output').click();")
+        js("window.smokeHlsError = null; document.querySelector('#queue-list .play-output').click();")
 
         def player_ready():
             video_state = js("const video = document.querySelector('.output-player video'); "
                              "const message = document.querySelector('.player-message'); "
-                             "return [video?.readyState, message?.hidden, message?.textContent];")
+                             "return [video?.readyState, message?.hidden, message?.textContent, "
+                             "video?.error?.message, window.smokeHlsError];")
             if video_state[1] is False:
-                raise AssertionError(f"{output_format} playback: {video_state[2]}")
+                raise AssertionError(f"{output_format} playback: {video_state[2:]}")
             return video_state[0] is not None and video_state[0] >= 2
 
         wait_until(player_ready, f"{output_format} WebKit playback")
@@ -161,7 +167,7 @@ def main(application, ffmpeg):
                 if session:
                     try:
                         request("DELETE", session)
-                    except (URLError, RuntimeError):
+                    except (URLError, RuntimeError, HTTPException):
                         pass
                 driver.terminate()
                 driver.wait(timeout=10)
