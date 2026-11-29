@@ -129,7 +129,8 @@ def app_smoke(session, folders, ffmpeg):
 
 
 def main(application, ffmpeg):
-    with tempfile.TemporaryDirectory(prefix="video-converter-smoke-") as directory:
+    # An AppImage WebKit helper can still be releasing its cache after the session exits.
+    with tempfile.TemporaryDirectory(prefix="video-converter-smoke-", ignore_cleanup_errors=True) as directory:
         root = Path(directory)
         original = root / "fixture.mp4"
         subprocess.run([ffmpeg, "-nostdin", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=160x90:r=25",

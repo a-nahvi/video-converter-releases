@@ -61,7 +61,7 @@ cargo tauri build --no-bundle --ci
 
 ### Linux
 
-On Ubuntu 22.04 x64, install the Tauri development libraries and FFmpeg build dependencies listed in the packaging guide, then run:
+The packaging guide lists the Tauri libraries and FFmpeg build dependencies for Ubuntu 22.04 x64. Run the build from the repository root.
 
 ```bash
 bash desktop/installer/build-linux.sh
