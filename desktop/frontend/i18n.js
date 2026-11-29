@@ -175,6 +175,8 @@ const translations = {
   update_downloading: ["نسخهٔ {version} در حال دانلود است.", "Downloading version {version}…"],
   update_ready: ["نسخهٔ {version} آماده است و پس از پایان کار در صف نصب می‌شود.", "Version {version} will install when the queue is idle."],
   update_installing: ["در حال نصب نسخهٔ {version}…", "Installing version {version}…"],
+  update_manual: ["نسخهٔ {version} آماده است. آن را دانلود و با مدیر بستهٔ سیستم نصب کنید.", "Version {version} is available. Download it and install it with your system package manager."],
+  downloadUpdatePackage: ["دانلود بسته از GitHub", "Download package from GitHub"],
   update_error: ["به‌روزرسانی انجام نشد. می‌توانید دوباره بررسی کنید.", "The update failed. Check again to retry."],
 };
 

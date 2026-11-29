@@ -304,15 +304,15 @@ fn encoder_tools(app: &AppHandle, language: Language) -> Result<(PathBuf, PathBu
         candidates.extend(env::split_paths(&path).filter(|directory| directory.is_absolute()));
     }
     for directory in candidates {
-        let ffmpeg = directory.join("ffmpeg.exe");
-        let ffprobe = directory.join("ffprobe.exe");
+        let ffmpeg = directory.join(format!("ffmpeg{}", env::consts::EXE_SUFFIX));
+        let ffprobe = directory.join(format!("ffprobe{}", env::consts::EXE_SUFFIX));
         if ffmpeg.is_file() && ffprobe.is_file() {
             return Ok((ffmpeg, ffprobe));
         }
     }
     Err(language.text(
-        "موتور تبدیل پیدا نشد. نسخهٔ نصب‌شده را دوباره نصب کنید یا FFmpeg و FFprobe را به PATH ویندوز اضافه کنید.",
-        "The converter could not find FFmpeg or FFprobe. Reinstall the app or add both tools to the Windows PATH.",
+        "موتور تبدیل پیدا نشد. برنامه را دوباره نصب کنید یا FFmpeg و FFprobe را به PATH اضافه کنید.",
+        "The converter could not find FFmpeg or FFprobe. Reinstall the app or add both tools to PATH.",
     ).into())
 }
 
@@ -347,7 +347,7 @@ async fn inspect_files(app: AppHandle, paths: Vec<PathBuf>) -> Result<Inspection
         };
         let mut seen = HashSet::new();
         for path in paths {
-            if !seen.insert(windows_path_key(&path)) {
+            if !seen.insert(path_key(&path)) {
                 continue;
             }
             let info = validate_input(&path, language).and_then(|metadata| {
@@ -455,8 +455,12 @@ fn destination(item: &InputItem, preferences: &Preferences) -> Result<(PathBuf, 
     Ok((base, stem))
 }
 
-fn windows_path_key(path: &Path) -> String {
-    path.to_string_lossy().replace('/', "\\").to_lowercase()
+fn path_key(path: &Path) -> PathBuf {
+    #[cfg(windows)]
+    return PathBuf::from(path.to_string_lossy().replace('/', "\\").to_lowercase());
+
+    #[cfg(not(windows))]
+    path.to_path_buf()
 }
 
 #[tauri::command]
@@ -473,9 +477,9 @@ async fn preview_outputs(
                 let (base, stem) = destination(&item.input, &preferences)?;
                 let output =
                     engine::preview_reserved(&base, &stem, preferences.settings.format, |path| {
-                        reserved.contains(&windows_path_key(path))
+                        reserved.contains(&path_key(path))
                     });
-                reserved.insert(windows_path_key(&output));
+                reserved.insert(path_key(&output));
                 Ok(OutputPreview {
                     path: output,
                     estimate: engine::estimate_output_size(
@@ -507,7 +511,7 @@ fn start_batch(
     let mut seen = HashSet::new();
     let work = items
         .into_iter()
-        .filter(|item| seen.insert(windows_path_key(&item.path)))
+        .filter(|item| seen.insert(path_key(&item.path)))
         .map(|item| destination(&item, &preferences).map(|dest| (item.path, dest)))
         .collect::<Result<Vec<_>, _>>()?;
     let (ffmpeg, ffprobe) = encoder_tools(&app, language)?;
@@ -617,11 +621,17 @@ fn cancel_batch(state: State<'_, AppState>) {
     }
 }
 
-fn explorer() -> Command {
+#[cfg(windows)]
+fn file_manager() -> Command {
     let windows = env::var_os("SystemRoot")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("C:\\Windows"));
     Command::new(windows.join("explorer.exe"))
+}
+
+#[cfg(target_os = "linux")]
+fn file_manager() -> Command {
+    Command::new("xdg-open")
 }
 
 #[tauri::command]
@@ -632,7 +642,7 @@ fn open_folder(state: State<'_, AppState>, path: PathBuf) -> Result<(), String> 
             .text("پوشه در دسترس نیست.", "The folder is unavailable.")
             .into());
     }
-    explorer()
+    file_manager()
         .arg(path)
         .spawn()
         .map(|_| ())
@@ -640,9 +650,7 @@ fn open_folder(state: State<'_, AppState>, path: PathBuf) -> Result<(), String> 
 }
 
 #[tauri::command]
-fn show_in_explorer(state: State<'_, AppState>, path: PathBuf) -> Result<(), String> {
-    use std::os::windows::process::CommandExt;
-
+async fn reveal_file(state: State<'_, AppState>, path: PathBuf) -> Result<(), String> {
     if !path.is_absolute() || !path.is_file() {
         return Err(state
             .language()
@@ -652,11 +660,52 @@ fn show_in_explorer(state: State<'_, AppState>, path: PathBuf) -> Result<(), Str
             )
             .into());
     }
+    async_runtime::spawn_blocking(move || reveal_output(&path))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[cfg(windows)]
+fn reveal_output(path: &Path) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+
     let mut argument = std::ffi::OsString::from("/select,\"");
-    argument.push(&path);
+    argument.push(path);
     argument.push("\"");
-    explorer()
+    file_manager()
         .raw_arg(argument)
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
+#[cfg(target_os = "linux")]
+fn reveal_output(path: &Path) -> Result<(), String> {
+    if let Ok(uri) = tauri::Url::from_file_path(path) {
+        let files = format!("[{:?}]", uri.as_str());
+        let result = Command::new("gdbus")
+            .args([
+                "call",
+                "--session",
+                "--timeout",
+                "3",
+                "--dest",
+                "org.freedesktop.FileManager1",
+                "--object-path",
+                "/org/freedesktop/FileManager1",
+                "--method",
+                "org.freedesktop.FileManager1.ShowItems",
+                &files,
+                "",
+            ])
+            .output();
+        if result.is_ok_and(|output| output.status.success()) {
+            return Ok(());
+        }
+    }
+    let directory = path.parent().unwrap_or_else(|| Path::new("/"));
+    file_manager()
+        .arg(directory)
         .spawn()
         .map(|_| ())
         .map_err(|error| error.to_string())
@@ -809,12 +858,13 @@ fn main() {
             start_batch,
             cancel_batch,
             open_folder,
-            show_in_explorer,
+            reveal_file,
             prepare_player,
             release_player,
             updates::get_update_status,
             updates::check_for_updates,
             updates::install_prepared_update,
+            updates::open_update_download,
         ])
         .run(context)
         .expect("the video converter could not start");

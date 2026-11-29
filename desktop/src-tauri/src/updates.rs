@@ -8,6 +8,28 @@ fn repository() -> &'static str {
     include_str!("../../installer/github-repository.txt").trim()
 }
 
+fn release_asset(app: &AppHandle) -> (&'static str, &'static str, bool) {
+    #[cfg(windows)]
+    {
+        let _ = app;
+        ("windows-x86_64", "windows-x64-setup.exe", true)
+    }
+    #[cfg(target_os = "linux")]
+    {
+        use tauri::utils::{config::BundleType, platform::bundle_type};
+
+        match bundle_type() {
+            Some(BundleType::Deb) => ("linux-x86_64-deb", "linux-x64.deb", false),
+            Some(BundleType::Rpm) => ("linux-x86_64-rpm", "linux-x64.rpm", false),
+            _ => (
+                "linux-x86_64-appimage",
+                "linux-x64.AppImage",
+                app.env().appimage.is_some(),
+            ),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Default, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Phase {
@@ -18,6 +40,7 @@ enum Phase {
     Downloading,
     Ready,
     Installing,
+    Manual,
     Error,
 }
 
@@ -40,6 +63,7 @@ pub(crate) struct Updates {
 struct UpdateState {
     status: UpdateStatus,
     prepared: Option<(Update, Vec<u8>)>,
+    manual_download: Option<String>,
 }
 
 impl Updates {
@@ -93,6 +117,7 @@ pub(crate) async fn check_for_updates(app: AppHandle) {
             phase: Phase::Checking,
             ..UpdateStatus::default()
         };
+        state.manual_download = None;
         state.status.clone()
     };
     let _ = app.emit_to("main", "update-status", initial_status);
@@ -103,6 +128,7 @@ pub(crate) async fn check_for_updates(app: AppHandle) {
 
 async fn check_and_download(app: &AppHandle, updates: &Updates) -> Result<(), String> {
     let language = || app.state::<AppState>().language();
+    let (target, filename, automatic) = release_asset(app);
     let releases = format!("https://github.com/{}/releases", repository());
     let manifest = format!("{releases}/latest/download/latest.json")
         .parse()
@@ -121,6 +147,7 @@ async fn check_and_download(app: &AppHandle, updates: &Updates) -> Result<(), St
                 "The GitHub update manifest URL is invalid.",
             )
         })?
+        .target(target)
         .configure_client(|client| client.https_only(true).referer(false))
         .timeout(Duration::from_secs(20))
         .build()
@@ -137,7 +164,7 @@ async fn check_and_download(app: &AppHandle, updates: &Updates) -> Result<(), St
     };
     let version = &update.version;
     let expected_installer =
-        format!("{releases}/download/v{version}/VideoConverter-{version}-windows-x64-setup.exe");
+        format!("{releases}/download/v{version}/VideoConverter-{version}-{filename}");
     if update.download_url.as_str() != expected_installer {
         return Err(language()
             .text(
@@ -145,6 +172,14 @@ async fn check_and_download(app: &AppHandle, updates: &Updates) -> Result<(), St
                 "The update manifest does not match the GitHub release and installer.",
             )
             .into());
+    }
+    if !automatic {
+        updates.change(app, |state| {
+            state.status.phase = Phase::Manual;
+            state.status.available_version = Some(update.version);
+            state.manual_download = Some(expected_installer);
+        });
+        return Ok(());
     }
     update.timeout = Some(Duration::from_secs(900));
     updates.change(app, |state| {
@@ -188,6 +223,26 @@ async fn check_and_download(app: &AppHandle, updates: &Updates) -> Result<(), St
 }
 
 #[tauri::command]
+pub(crate) fn open_update_download(app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if let Some(url) = &lock(&app.state::<Updates>().inner).manual_download {
+        return std::process::Command::new("xdg-open")
+            .arg(url)
+            .spawn()
+            .map(|_| ())
+            .map_err(|error| error.to_string());
+    }
+    Err(app
+        .state::<AppState>()
+        .language()
+        .text(
+            "بستهٔ تازه‌ای برای دانلود در دسترس نیست.",
+            "No new package is available to download.",
+        )
+        .into())
+}
+
+#[tauri::command]
 pub(crate) async fn install_prepared_update(app: AppHandle) -> Result<bool, String> {
     async_runtime::spawn_blocking(move || {
         let app_state = app.state::<AppState>();
@@ -218,7 +273,14 @@ pub(crate) async fn install_prepared_update(app: AppHandle) -> Result<bool, Stri
             );
             return Ok(false);
         }
-        Ok(true)
+        #[cfg(target_os = "linux")]
+        {
+            app.restart()
+        }
+        #[cfg(windows)]
+        {
+            Ok(true)
+        }
     })
     .await
     .map_err(|error| error.to_string())?

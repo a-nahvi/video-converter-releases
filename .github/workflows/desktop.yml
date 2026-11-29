@@ -1,0 +1,127 @@
+name: Desktop packages
+
+on:
+  push:
+    branches: [main, 'linux-desktop-*']
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-x64:
+    name: Linux x64 packages and playback
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_TARGET_DIR: ${{ github.workspace }}/desktop/src-tauri/target
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install packaging and desktop tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential curl file pkg-config nasm \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev librsvg2-bin \
+            libfuse2 patchelf rpm gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
+            gstreamer1.0-libav webkit2gtk-driver xvfb xauth dbus-x11 xdg-utils
+          rustup toolchain install 1.98.1 --profile minimal
+          rustup default 1.98.1
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/tauri.tgz" \
+            https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v2.11.4/cargo-tauri-x86_64-unknown-linux-gnu.tgz
+          printf '%s  %s\n' 6864602a34292aa6f2ad40ae019eebe5c1064d6c623fe20696a8a8974067e60b "$RUNNER_TEMP/tauri.tgz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/tauri.tgz" -C "$HOME/.cargo/bin"
+          cargo tauri --version
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            desktop/installer/.cache/linux-sources
+            desktop/src-tauri/ffmpeg
+          key: linux-ffmpeg-x64-${{ runner.os }}-${{ hashFiles('desktop/installer/prepare-ffmpeg-linux.sh') }}
+      - name: Build and test the three packages
+        run: bash desktop/installer/build-linux.sh
+      - name: Install desktop test driver
+        run: cargo install tauri-driver --version 2.2.0 --locked --target-dir "$RUNNER_TEMP/tauri-driver-target"
+      - name: Run AppImage and DEB desktop smoke tests
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+          GDK_BACKEND: x11
+        run: |
+          appimage=$(realpath desktop/dist/*.AppImage)
+          deb=$(realpath desktop/dist/*.deb)
+          ffmpeg=$(realpath desktop/src-tauri/ffmpeg/ffmpeg)
+          dbus-run-session -- xvfb-run -a python3 desktop/installer/smoke-linux.py "$appimage" "$ffmpeg"
+          sudo apt-get install -y "$deb"
+          dbus-run-session -- xvfb-run -a python3 desktop/installer/smoke-linux.py /usr/bin/video-converter "$ffmpeg"
+      - name: Install and check RPM on Fedora
+        run: |
+          docker run --rm --volume "$PWD/desktop/dist:/packages:ro" fedora:44 bash -euc '
+            dnf -y install /packages/VideoConverter-*-linux-x64.rpm
+            rpm -V video-converter
+            ffmpeg=$(rpm -ql video-converter | grep "/ffmpeg/ffmpeg$")
+            "$ffmpeg" -hide_banner -encoders > /tmp/encoders
+            for encoder in libx264 libvpx-vp9 libopus aac; do
+              grep -w "$encoder" /tmp/encoders
+            done
+            "$ffmpeg" -hide_banner -loglevel error -f lavfi -i testsrc2=s=160x90:r=25 -t 1 \
+              -c:v libx264 /tmp/output.mp4
+          '
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: video-converter-linux-x64
+          path: desktop/dist/VideoConverter-*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+
+  windows-x64:
+    name: Windows x64 installer
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust and Tauri CLI
+        run: |
+          rustup toolchain install 1.98.1 --profile minimal
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          rustup default 1.98.1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $archive = Join-Path $env:RUNNER_TEMP 'tauri.zip'
+          curl.exe --fail --location --retry 3 --output $archive https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v2.11.4/cargo-tauri-x86_64-pc-windows-msvc.zip
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ((Get-FileHash -LiteralPath $archive).Hash -ne '0743e30a661a35d63339b24cf63828f97ba5389a1d7f13b368a542794dd0a3f3') {
+            throw 'The Tauri CLI download did not match its published SHA-256.'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath (Join-Path $env:USERPROFILE '.cargo/bin') -Force
+          cargo tauri --version
+      - name: Test and build Windows
+        run: |
+          ./desktop/installer/prepare-development.ps1
+          ./desktop/installer/prepare-ffmpeg.ps1
+          Set-Location desktop/src-tauri
+          cargo test --release --features tauri/custom-protocol --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo tauri build --no-bundle --ci -- --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo tauri bundle --bundles nsis --config tauri.bundle.json --ci --no-sign
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: video-converter-windows-x64-ci
+          path: desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14

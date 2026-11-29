@@ -1,0 +1,23 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src ipc: asset:; media-src blob: asset:; object-src 'none'; base-uri 'none'; frame-src 'none'"
+    }
+  },
+  "bundle": {
+    "targets": ["appimage", "deb", "rpm"],
+    "icon": ["icons/icon.png"],
+    "category": "Video",
+    "shortDescription": "Batch video conversion and encrypted HLS export",
+    "linux": {
+      "appimage": { "bundleMediaFramework": true },
+      "deb": {
+        "depends": ["xdg-utils", "gstreamer1.0-plugins-good", "gstreamer1.0-libav"]
+      },
+      "rpm": {
+        "depends": ["xdg-utils", "gstreamer1-plugins-good", "gstreamer1-plugins-bad-free"]
+      }
+    }
+  }
+}

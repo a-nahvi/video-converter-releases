@@ -6,6 +6,7 @@ async function initializeUpdates({ invoke, listen, canInstall, finishSaving, onI
   const version = document.getElementById("installed-version");
   const message = document.getElementById("update-message");
   const progress = document.getElementById("update-progress");
+  const download = document.getElementById("update-download");
   const error = document.getElementById("update-error");
   const repository = document.getElementById("update-repository");
   let status = { phase: "idle" };
@@ -15,8 +16,9 @@ async function initializeUpdates({ invoke, listen, canInstall, finishSaving, onI
   function render() {
     message.textContent = i18n.t(`update_${status.phase}`, { version: status.availableVersion ?? "" });
     check.disabled = ["checking", "downloading", "ready", "installing"].includes(status.phase);
-    indicator.hidden = !["downloading", "ready", "installing"].includes(status.phase);
+    indicator.hidden = !["downloading", "ready", "installing", "manual"].includes(status.phase);
     progress.hidden = status.phase !== "downloading";
+    download.hidden = status.phase !== "manual";
     if (status.total > 0) {
       const percent = Math.min(100, 100 * status.downloaded / status.total);
       progress.value = percent;
@@ -63,6 +65,14 @@ async function initializeUpdates({ invoke, listen, canInstall, finishSaving, onI
   }
 
   check.addEventListener("click", checkNow);
+  download.addEventListener("click", async () => {
+    try {
+      await invoke("open_update_download");
+    } catch (details) {
+      status = { ...status, error: String(details) };
+      render();
+    }
+  });
   document.addEventListener("language-changed", render);
   render();
   try {

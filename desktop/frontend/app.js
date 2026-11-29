@@ -7,6 +7,7 @@ const { t } = i18n;
 const selectControls = enhanceSelects(document.querySelectorAll("[data-custom-select]"));
 const views = ["conversion", "history", "settings", "updates"];
 const formatNames = { hls: "HLS", mp4: "MP4", webm: "WebM" };
+const windowsPaths = /Windows NT/.test(navigator.userAgent);
 
 let preferences;
 let loaded = false;
@@ -31,17 +32,19 @@ function invoke(command, args) {
 }
 
 function basename(path) {
-  return path.split(/[\\/]/).at(-1);
+  return path.split(windowsPaths ? /[\\/]/ : "/").at(-1);
 }
 
 function parentPath(path) {
-  const separator = Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/"));
+  const slash = path.lastIndexOf("/");
+  if (!windowsPaths) return slash < 0 ? "" : path.slice(0, Math.max(1, slash));
+  const separator = Math.max(path.lastIndexOf("\\"), slash);
   if (separator < 0) return "";
   return path.slice(0, separator === 2 && path[1] === ":" ? 3 : separator);
 }
 
 function pathKey(path) {
-  return path.replaceAll("/", "\\").toLocaleLowerCase("en-US");
+  return windowsPaths ? path.replaceAll("/", "\\").toLocaleLowerCase("en-US") : path;
 }
 
 function displayName(path) {
@@ -161,7 +164,7 @@ function addRow(item) {
   });
   row.querySelector(".rename-file").addEventListener("click", () => editName(item));
   row.querySelector(".play-output").addEventListener("click", () => playOutput(item.output));
-  row.querySelector(".show-file").addEventListener("click", () => reveal(item.output, "show_in_explorer"));
+  row.querySelector(".show-file").addEventListener("click", () => reveal(item.output, "reveal_file"));
   ui["queue-list"].append(row);
   updateRow(item);
 }

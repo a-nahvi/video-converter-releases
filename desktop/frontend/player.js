@@ -169,9 +169,9 @@
       preparedPath = media;
       const isHls = media.toLowerCase().endsWith('.m3u8');
       const asset = convertFileSrc(media);
+      // Keep path boundaries so the manifest can address its adjacent segments and key.
+      const manifest = asset.replace(windowsPaths ? /%5c|%2f/gi : /%2f/gi, '/');
       if (isHls && window.Hls?.isSupported()) {
-        // Keep path boundaries so the manifest can address its adjacent segments and key.
-        const manifest = asset.replace(/%5c|%2f/gi, '/');
         hls = new window.Hls({ enableWorker: false });
         hls.on(window.Hls.Events.ERROR, (_event, data) => {
           if (data.fatal) showError(i18n.t('cannotPlayHls'));
@@ -179,7 +179,7 @@
         hls.attachMedia(player.video);
         hls.loadSource(manifest);
       } else if (!isHls || player.video.canPlayType('application/vnd.apple.mpegurl')) {
-        player.video.src = isHls ? asset.replace(/%5c|%2f/gi, '/') : asset;
+        player.video.src = isHls ? manifest : asset;
       } else {
         showError(i18n.t('hlsNotSupported'));
       }

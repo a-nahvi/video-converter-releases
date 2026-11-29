@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+installer=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+desktop=$(cd "$installer/.." && pwd)
+cd "$desktop/src-tauri"
+
+if [[ $(uname -m) != x86_64 ]]; then
+  printf 'Build the x64 Linux packages on an x86_64 Linux host.\n' >&2
+  exit 1
+fi
+
+mkdir -p icons "$desktop/dist"
+if [[ ! -f icons/icon.png ]]; then
+  # Generate a clean-checkout icon without depending on the publisher's artwork.
+  rsvg-convert --width 256 --height 256 > icons/icon.png <<'SVG'
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <rect x="16" y="16" width="224" height="224" rx="52" fill="#102c37"/>
+  <rect x="57" y="77" width="142" height="102" rx="23" fill="#caeee7"/>
+  <path d="M107 100v56l49-28z" fill="#106c65"/>
+</svg>
+SVG
+fi
+if [[ ! -f ../frontend/vendor/app-icon.png ]]; then
+  cp -- icons/icon.png ../frontend/vendor/app-icon.png
+fi
+
+bash "$installer/prepare-ffmpeg-linux.sh"
+cargo test --release --features tauri/custom-protocol --locked
+cargo tauri build --ci --no-sign --config tauri.linux.bundle.json --bundles appimage,deb,rpm -- --locked
+
+version=$(sed -n 's/^  "version": "\([0-9.]*\)",$/\1/p' tauri.conf.json)
+bundle="${CARGO_TARGET_DIR:-target}/release/bundle"
+for package in appimage deb rpm; do
+  case "$package" in
+    appimage) extension=AppImage ;;
+    deb|rpm) extension=$package ;;
+  esac
+  mapfile -t assets < <(find "$bundle/$package" -maxdepth 1 -type f -name "*.$extension")
+  if [[ ${#assets[@]} != 1 ]]; then
+    printf 'Expected one %s bundle for version %s.\n' "$extension" "$version" >&2
+    exit 1
+  fi
+  cp -p -- "${assets[0]}" "$desktop/dist/VideoConverter-$version-linux-x64.$extension"
+done
