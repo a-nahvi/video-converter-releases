@@ -11,14 +11,26 @@ body:
     attributes:
       label: App version
       description: Find the installed version under Updates (به‌روزرسانی).
-      placeholder: "1.6.0"
+      placeholder: "1.8.0"
     validations:
       required: true
   - type: input
-    id: windows
+    id: operating-system
     attributes:
-      label: Windows version
-      placeholder: Windows 11 25H2 x64
+      label: Operating system and version
+      placeholder: Windows 11 25H2 x64, Ubuntu 22.04 x64, or Fedora 44 x64
+    validations:
+      required: true
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package
+      options:
+        - Windows installer
+        - Linux AppImage
+        - Linux DEB
+        - Linux RPM
+        - Built from source
     validations:
       required: true
   - type: dropdown

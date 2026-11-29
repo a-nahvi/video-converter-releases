@@ -1,7 +1,8 @@
 [CmdletBinding()]
-param()
+param([ValidatePattern('^[0-9a-f]{40}$')][string]$ReleaseCommit)
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'release-files.ps1')
 $repository = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'github-repository.txt') -Raw).Trim()
 if ($repository -notmatch '^[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+$') { throw 'Set the GitHub repository in github-repository.txt.' }
 $owner = $repository.Split('/')[0]
@@ -49,45 +50,74 @@ $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 $version = $manifest.version
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'The release manifest must have a stable version.' }
 $tag = "v$version"
-$installerName = "VideoConverter-$version-windows-x64-setup.exe"
-$installer = (Get-Item -LiteralPath (Join-Path $dist $installerName)).FullName
-$signature = (Get-Content -LiteralPath ($installer + '.sig') -Raw).Trim()
-$platform = $manifest.platforms.'windows-x86_64'
-if ($platform.url -ne "https://github.com/$repository/releases/download/$tag/$installerName" -or $platform.signature -cne $signature -or !$signature) {
-    throw 'Build the matching signed release before publishing it.'
+$packages = @(Get-ReleasePackages $version)
+$releaseDownloads = "https://github.com/$repository/releases/download/$tag"
+foreach ($package in $packages) {
+    $signature = (Get-Content -LiteralPath (Join-Path $dist ($package.Name + '.sig')) -Raw).Trim()
+    $platform = $manifest.platforms.($package.Target)
+    if (!$signature -or $platform.url -cne "$releaseDownloads/$($package.Name)" -or $platform.signature -cne $signature) {
+        throw "Build the matching signed package before publishing: $($package.Name)"
+    }
 }
-$installerHash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+$sourceName = 'VideoConverter-FFmpeg-linux-source.tar.xz'
+$checksumName = 'SHA256SUMS.txt'
+$hashes = @{}
+$expectedChecksums = foreach ($name in @($packages.Name) + $sourceName) {
+    $hashes[$name] = (Get-FileHash -LiteralPath (Join-Path $dist $name) -Algorithm SHA256).Hash.ToLowerInvariant()
+    "$($hashes[$name])  $name"
+}
+$publishedChecksums = (Get-Content -LiteralPath (Join-Path $dist $checksumName) -Raw).TrimEnd()
+if ($publishedChecksums -cne ($expectedChecksums -join "`n")) { throw 'The local release checksums differ from the packages.' }
+$names = @($packages.Name) + @($sourceName, $checksumName, 'latest.json')
+
+$branch = (Invoke-GitHubApi "$repoUrl/git/ref/heads/$($repo.default_branch)").Body
+if (!$ReleaseCommit) { $ReleaseCommit = $branch.object.sha }
+if ($branch.object.sha -ne $ReleaseCommit) { throw 'The built source commit is not at the head of the default branch.' }
+$reference = Invoke-GitHubApi "$repoUrl/git/ref/tags/$tag" -Expected @(200, 404)
+if ($reference.Status -eq 200 -and ($reference.Body.object.type -ne 'commit' -or $reference.Body.object.sha -ne $ReleaseCommit)) {
+    throw "The $tag tag already points to different source."
+}
 
 $releases = (Invoke-GitHubApi "$repoUrl/releases?per_page=100").Body
 $release = $releases | Where-Object { $_.tag_name -eq $tag } | Select-Object -First 1
 if (!$release) {
     Write-Output "Preparing the $tag release draft."
     $releaseBody = @'
-## Download
+## Windows x64
 
-[Download the Windows x64 installer]({0})
+### [Download the Windows installer · دانلود ویندوز]({0}/{1})
+
+Run the installer to choose an installation folder or replace an existing installation in place. The app can also update itself.
+
+## Linux x64 · لینوکس
+
+| Package | Install | Download |
+| --- | --- | --- |
+| AppImage | Make the file executable and run it | [AppImage]({0}/{2}) |
+| DEB | Ubuntu and Debian | [DEB]({0}/{3}) |
+| RPM | Fedora | [RPM]({0}/{4}) |
+
+AppImage supports in-app updates. DEB and RPM users can get the new package from the Updates page and install it with their system package manager.
 
 ## What's changed
 
-{1}
+{5}
 
-## Installer SHA-256
+## Verification and bundled components
 
-```text
-{2}
-```
-'@ -f $platform.url, $manifest.notes, $installerHash
+[SHA-256 checksums]({0}/SHA256SUMS.txt) · [Linux FFmpeg source]({0}/{6})
+'@ -f $releaseDownloads, $packages[0].Name, $packages[1].Name, $packages[2].Name, $packages[3].Name, $manifest.notes, $sourceName
     $release = (Invoke-GitHubApi "$repoUrl/releases" -Method Post -Expected 201 -Body @{
         tag_name = $tag
-        target_commitish = $repo.default_branch
-        name = "Video Converter $version"
+        target_commitish = $ReleaseCommit
+        name = "Video Converter $version · Windows and Linux"
         body = $releaseBody
         draft = $true
     }).Body
 }
-foreach ($file in @($installer, $manifestPath)) {
-    $assetName = Split-Path -Leaf $file
-    $hash = if ($file -eq $installer) { $installerHash } else { (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() }
+foreach ($assetName in $names) {
+    $file = Join-Path $dist $assetName
+    $hash = if ($hashes.ContainsKey($assetName)) { $hashes[$assetName] } else { (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() }
     $digest = "sha256:$hash"
     $asset = $release.assets | Where-Object { $_.name -ceq $assetName } | Select-Object -First 1
     if ($asset -and $asset.state -eq 'uploaded' -and $asset.digest -eq $digest) { continue }
@@ -97,7 +127,9 @@ foreach ($file in @($installer, $manifestPath)) {
         $asset = $null
     }
     if ($asset) { throw "The $tag draft already contains a different $assetName." }
+    $package = $packages | Where-Object { $_.Name -ceq $assetName } | Select-Object -First 1
     $uploadUrl = "https://uploads.github.com/repos/$repository/releases/$($release.id)/assets?name=$([Uri]::EscapeDataString($assetName))"
+    if ($package) { $uploadUrl += "&label=$([Uri]::EscapeDataString($package.Label))" }
     Write-Output "Uploading $assetName to the release draft."
     $uploaded = (Invoke-GitHubApi $uploadUrl -Method Post -Expected 201 -AssetFile $file).Body
     if ($uploaded.state -ne 'uploaded' -or $uploaded.digest -ne $digest) { throw "GitHub did not confirm the upload of $assetName." }
@@ -107,4 +139,6 @@ if ($release.draft) {
 }
 $latest = (Invoke-GitHubApi "$repoUrl/releases/latest").Body
 if ($latest.tag_name -ne $tag -or $latest.draft -or $latest.prerelease) { throw "GitHub did not mark $tag as the latest stable release." }
+$publishedNames = @($latest.assets | Where-Object state -eq 'uploaded' | ForEach-Object name)
+if ($names | Where-Object { $_ -cnotin $publishedNames }) { throw "The published $tag is missing release assets." }
 Write-Output "Published ${tag}: $($latest.html_url)"
