@@ -5,6 +5,8 @@ mod engine;
 mod history;
 mod language;
 mod naming;
+#[cfg(target_os = "linux")]
+mod playback;
 mod updates;
 #[cfg(windows)]
 mod window_brand;
@@ -183,6 +185,8 @@ struct AppState {
     batch: Mutex<BatchState>,
     outputs: Mutex<HashSet<PathBuf>>,
     playback_directories: Mutex<HashMap<PathBuf, engine::StagingDirectory>>,
+    #[cfg(target_os = "linux")]
+    playback_streams: Mutex<HashMap<PathBuf, playback::Stream>>,
 }
 
 impl AppState {
@@ -712,7 +716,7 @@ fn reveal_output(path: &Path) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn prepare_player(app: AppHandle, path: PathBuf) -> Result<PathBuf, String> {
+async fn prepare_player(app: AppHandle, path: PathBuf) -> Result<PlayerSource, String> {
     async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let language = state.language();
@@ -738,18 +742,26 @@ async fn prepare_player(app: AppHandle, path: PathBuf) -> Result<PathBuf, String
                         error,
                     )
                 })?;
-            scope
-                .allow_directory(directory.path(), false)
-                .map_err(|error| {
-                    language.detail(
-                        "آماده‌سازی پخش انجام نشد.",
-                        "Could not prepare playback.",
-                        error,
-                    )
-                })?;
-            lock(&state.playback_directories).insert(media.clone(), directory);
-            return Ok(media);
+            let source = player_source(&state, media)?;
+            if source.url.is_none() {
+                scope
+                    .allow_directory(directory.path(), false)
+                    .map_err(|error| {
+                        language.detail(
+                            "آماده‌سازی پخش انجام نشد.",
+                            "Could not prepare playback.",
+                            error,
+                        )
+                    })?;
+            }
+            lock(&state.playback_directories).insert(source.path.clone(), directory);
+            return Ok(source);
         }
+        let source = player_source(&state, path)?;
+        if source.url.is_some() {
+            return Ok(source);
+        }
+        let path = &source.path;
         let allow = |path: &Path| {
             scope.allow_file(path).map_err(|error| {
                 language.detail(
@@ -759,7 +771,7 @@ async fn prepare_player(app: AppHandle, path: PathBuf) -> Result<PathBuf, String
                 )
             })
         };
-        allow(&path)?;
+        allow(path)?;
         if path
             .extension()
             .is_some_and(|extension| extension == "m3u8")
@@ -776,16 +788,54 @@ async fn prepare_player(app: AppHandle, path: PathBuf) -> Result<PathBuf, String
                 }
             }
         }
-        Ok(path)
+        Ok(source)
     })
     .await
     .map_err(|error| error.to_string())?
+}
+
+#[derive(Serialize)]
+struct PlayerSource {
+    path: PathBuf,
+    url: Option<String>,
+}
+
+fn player_source(state: &AppState, path: PathBuf) -> Result<PlayerSource, String> {
+    #[cfg(target_os = "linux")]
+    {
+        let mime_type = path.extension().and_then(|extension| {
+            if extension.eq_ignore_ascii_case("mp4") {
+                Some("video/mp4")
+            } else if extension.eq_ignore_ascii_case("webm") {
+                Some("video/webm")
+            } else {
+                None
+            }
+        });
+        if let Some(mime_type) = mime_type {
+            let stream = playback::Stream::start(&path, mime_type).map_err(|error| {
+                state.language().detail(
+                    "آماده‌سازی پخش انجام نشد.",
+                    "Could not prepare playback.",
+                    error,
+                )
+            })?;
+            let url = Some(stream.url.clone());
+            lock(&state.playback_streams).insert(path.clone(), stream);
+            return Ok(PlayerSource { path, url });
+        }
+    }
+    #[cfg(windows)]
+    let _ = state;
+    Ok(PlayerSource { path, url: None })
 }
 
 #[tauri::command]
 async fn release_player(app: AppHandle, path: PathBuf) -> Result<(), String> {
     async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
+        #[cfg(target_os = "linux")]
+        lock(&state.playback_streams).remove(&path);
         let directory = lock(&state.playback_directories).remove(&path);
         drop(directory);
     })
@@ -832,6 +882,8 @@ fn main() {
                 batch: Mutex::new(BatchState::default()),
                 outputs: Mutex::new(HashSet::new()),
                 playback_directories: Mutex::new(HashMap::new()),
+                #[cfg(target_os = "linux")]
+                playback_streams: Mutex::new(HashMap::new()),
             });
             Ok(())
         })

@@ -161,14 +161,15 @@
     pendingPlaybackWork += 1;
     try {
       const { invoke, convertFileSrc } = window.__TAURI__.core;
-      const media = await invoke('prepare_player', { path });
+      const source = await invoke('prepare_player', { path });
+      const media = source.path;
       if (request !== activeRequest || !player.dialog.open) {
         await release(media);
         return;
       }
       preparedPath = media;
       const isHls = media.toLowerCase().endsWith('.m3u8');
-      const asset = convertFileSrc(media);
+      const asset = source.url || convertFileSrc(media);
       // Keep path boundaries so the manifest can address its adjacent segments and key.
       const manifest = asset.replace(windowsPaths ? /%5c|%2f/gi : /%2f/gi, '/');
       if (isHls && window.Hls?.isSupported()) {

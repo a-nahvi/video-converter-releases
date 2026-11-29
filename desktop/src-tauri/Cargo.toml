@@ -21,7 +21,14 @@ zip = { version = "9.8.2", default-features = false }
 windows-sys = { version = "0.61.2", features = ["Win32_System_LibraryLoader", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+futures-util = "0.3"
+http-body-util = "0.1"
+http-range = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
 rfd = { version = "0.15", default-features = false, features = ["gtk3"] }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt"] }
+tokio-util = { version = "0.7", features = ["io"] }
 
 [profile.release]
 strip = true

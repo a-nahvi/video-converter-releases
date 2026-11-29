@@ -58,7 +58,9 @@ jobs:
             desktop/src-tauri/target/release
             !desktop/src-tauri/target/release/bundle
           key: linux-rust-22.04-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: linux-rust-22.04-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}-
+          restore-keys: |
+            linux-rust-22.04-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}-
+            linux-rust-22.04-
       - name: Build and test the three packages
         id: build
         run: bash desktop/installer/build-linux.sh
