@@ -9,6 +9,11 @@ if [[ $(uname -m) != x86_64 ]]; then
   printf 'Build the x64 Linux packages on an x86_64 Linux host.\n' >&2
   exit 1
 fi
+version=$(sed -n 's/^  "version": "\([0-9.]*\)",[[:space:]]*$/\1/p' tauri.conf.json)
+if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  printf 'Could not read a stable version from tauri.conf.json.\n' >&2
+  exit 1
+fi
 
 mkdir -p icons "$desktop/dist"
 if [[ ${VC_PUBLISHER_BUILD:-0} == 1 ]]; then
@@ -42,7 +47,6 @@ bash "$installer/prepare-ffmpeg-linux.sh"
 cargo test --release --features tauri/custom-protocol --locked
 cargo tauri build --ci --no-sign --config tauri.linux.bundle.json --bundles appimage,deb,rpm -- --locked
 
-version=$(sed -n 's/^  "version": "\([0-9.]*\)",$/\1/p' tauri.conf.json)
 bundle="${CARGO_TARGET_DIR:-target}/release/bundle"
 for package in appimage deb rpm; do
   case "$package" in
