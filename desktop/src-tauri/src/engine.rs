@@ -82,6 +82,7 @@ impl Quality {
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
     pub format: Format,
+    pub zip: bool,
     pub quality: Quality,
     pub max_height: Option<u32>,
     #[serde(default)]
@@ -94,12 +95,27 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             format: Format::Hls,
+            zip: true,
             quality: Quality::Balanced,
             max_height: None,
             max_width: Some(DEFAULT_MAX_WIDTH),
             segment_seconds: 10,
             encrypt: true,
         }
+    }
+}
+
+impl Settings {
+    pub(crate) fn validate_hls(&self, language: Language) -> Result<(), String> {
+        if self.format == Format::Hls && !(2..=30).contains(&self.segment_seconds) {
+            return Err(language
+                .text(
+                    "مدت هر قطعهٔ HLS باید بین ۲ تا ۳۰ ثانیه باشد.",
+                    "HLS segments must be between 2 and 30 seconds long.",
+                )
+                .into());
+        }
+        Ok(())
     }
 }
 
@@ -414,38 +430,56 @@ fn parse_probe(output: Output, language: Language) -> Result<VideoInfo, String> 
     })
 }
 
-fn candidates(base: &Path, stem: &str) -> impl Iterator<Item = PathBuf> {
-    let base = base.to_owned();
-    let stem = stem.to_owned();
+fn candidate_names(stem: &str) -> impl Iterator<Item = String> + '_ {
     (1_u64..).map(move |index| {
-        let name = if index == 1 {
-            stem.clone()
+        if index == 1 {
+            stem.to_owned()
         } else {
             format!("{stem}-{index}")
-        };
-        base.join(format!("{name}.zip"))
+        }
     })
 }
 
-fn available(path: &Path, format: Format) -> bool {
-    let legacy_path = path.with_extension(if format == Format::Hls {
-        ""
+fn output_variants(base: &Path, name: &str, settings: &Settings) -> [PathBuf; 2] {
+    let zip = base.join(format!("{name}.zip"));
+    let direct = if settings.format == Format::Hls {
+        base.join(name)
     } else {
-        format.extension()
-    });
-    // Keep older outputs and directories used when extracting an earlier archive.
-    fs::symlink_metadata(path).is_err() && fs::symlink_metadata(legacy_path).is_err()
+        base.join(format!("{name}.{}", settings.format.extension()))
+    };
+    if settings.zip {
+        [zip, direct]
+    } else {
+        [direct, zip]
+    }
+}
+
+fn available(paths: &[PathBuf; 2], is_reserved: impl Fn(&Path) -> bool) -> bool {
+    // Keep the corresponding ZIP and unwrapped output names available for safe extraction.
+    paths
+        .iter()
+        .all(|path| !is_reserved(path) && fs::symlink_metadata(path).is_err())
 }
 
 pub fn preview_reserved(
     base: &Path,
     stem: &str,
-    format: Format,
+    settings: &Settings,
     is_reserved: impl Fn(&Path) -> bool,
 ) -> PathBuf {
-    candidates(base, stem)
-        .find(|path| available(path, format) && !is_reserved(path))
-        .expect("output candidates are unbounded")
+    let [target, _] = candidate_names(stem)
+        .map(|name| output_variants(base, &name, settings))
+        .find(|paths| available(paths, &is_reserved))
+        .expect("output candidates are unbounded");
+    target
+}
+
+pub(crate) fn output_path(target: PathBuf, settings: &Settings) -> PathBuf {
+    if settings.format == Format::Hls && !settings.zip {
+        target.join(PLAYLIST)
+    } else {
+        target
+    }
 }
 
 pub(crate) struct StagingDirectory(PathBuf);
@@ -500,14 +534,7 @@ pub fn convert(
 ) -> Result<PathBuf, String> {
     context.check_cancelled()?;
     let language = context.language;
-    if settings.format == Format::Hls && !(2..=30).contains(&settings.segment_seconds) {
-        return Err(language
-            .text(
-                "مدت قطعهٔ HLS باید بین ۲ تا ۳۰ ثانیه باشد.",
-                "HLS segments must be between 2 and 30 seconds long.",
-            )
-            .into());
-    }
+    settings.validate_hls(language)?;
     let input = std::path::absolute(input).map_err(|error| {
         language.detail(
             "مسیر ورودی نامعتبر است.",
@@ -561,7 +588,7 @@ pub fn convert(
     context.check_cancelled()?;
     run(&mut command, &log, duration, context, &progress)?;
     context.check_cancelled()?;
-    let final_path = package_and_publish(
+    let final_path = publish(
         &staging.path().join("output.zip"),
         &artifact,
         destination_directory,
@@ -804,7 +831,7 @@ fn log_tail(path: &Path) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&contents).into_owned())
 }
 
-fn package_and_publish(
+fn publish(
     zip: &Path,
     artifact: &Path,
     base: &Path,
@@ -813,23 +840,42 @@ fn package_and_publish(
     context: ConversionContext<'_>,
 ) -> Result<PathBuf, String> {
     let language = context.language;
-    for destination in candidates(base, stem).filter(|path| available(path, settings.format)) {
+    let mut staged_key = STAGED_KEY.to_owned();
+    for name in candidate_names(stem) {
         context.check_cancelled()?;
-        let name = destination
-            .file_stem()
-            .and_then(|name| name.to_str())
-            .ok_or(language.text("نام ZIP معتبر نیست.", "The ZIP filename is invalid."))?;
-        let packed = crate::archive::pack(zip, artifact, name, settings, context);
+        let paths = output_variants(base, &name, settings);
+        if !available(&paths, |_| false) {
+            continue;
+        }
+        let [destination, _] = paths;
+        let source = if settings.zip {
+            crate::archive::pack(zip, artifact, &name, settings, context).map_err(|error| {
+                language.detail(
+                    "ساخت فایل ZIP ممکن نبود.",
+                    "Could not create the ZIP file.",
+                    error,
+                )
+            })?;
+            zip
+        } else {
+            if settings.format == Format::Hls && settings.encrypt {
+                let key = crate::archive::key_name(&name);
+                crate::archive::rename_hls_key(artifact, &staged_key, &key, language).map_err(
+                    |error| {
+                        language.detail(
+                            "آماده‌سازی کلید خروجی HLS ممکن نبود.",
+                            "Could not prepare the HLS output key.",
+                            error,
+                        )
+                    },
+                )?;
+                staged_key = key;
+            }
+            artifact
+        };
         context.check_cancelled()?;
-        packed.map_err(|error| {
-            language.detail(
-                "ساخت فایل ZIP ممکن نبود.",
-                "Could not create the ZIP file.",
-                error,
-            )
-        })?;
-        match move_without_overwrite(zip, &destination) {
-            Ok(()) => return Ok(destination),
+        match move_without_overwrite(source, &destination) {
+            Ok(()) => return Ok(output_path(destination, settings)),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
             Err(error) => {
                 return Err(language.detail(
@@ -869,9 +915,27 @@ fn move_without_overwrite(source: &Path, destination: &Path) -> io::Result<()> {
     Err(error)
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 fn move_without_overwrite(source: &Path, destination: &Path) -> io::Result<()> {
-    fs::hard_link(source, destination)
+    use rustix::fs::{CWD, RenameFlags, renameat_with};
+    use rustix::io::Errno;
+
+    if !source.is_dir() {
+        return fs::hard_link(source, destination);
+    }
+    match renameat_with(CWD, source, CWD, destination, RenameFlags::NOREPLACE) {
+        Ok(()) => return Ok(()),
+        Err(Errno::INVAL | Errno::NOSYS | Errno::NOTSUP) => {}
+        Err(error) => return Err(error.into()),
+    }
+
+    // Reserve an empty target on filesystems without the no-replace flag.
+    fs::create_dir(destination)?;
+    let result = fs::rename(source, destination);
+    if result.is_err() {
+        let _ = fs::remove_dir(destination);
+    }
+    result
 }
 
 #[cfg(test)]
@@ -884,15 +948,88 @@ mod tests {
         fs::create_dir(directory.path().join("lesson")).unwrap();
         fs::write(directory.path().join("lesson.mp4"), "original").unwrap();
         assert_eq!(
-            preview_reserved(directory.path(), "lesson", Format::Hls, |_| false),
+            preview_reserved(directory.path(), "lesson", &Settings::default(), |_| false),
             directory.path().join("lesson-2.zip")
         );
+        let mp4 = Settings {
+            format: Format::Mp4,
+            ..Settings::default()
+        };
         assert_eq!(
-            preview_reserved(directory.path(), "lesson", Format::Mp4, |path| {
+            preview_reserved(directory.path(), "lesson", &mp4, |path| {
                 path.file_name().is_some_and(|name| name == "lesson-2.zip")
             }),
             directory.path().join("lesson-3.zip")
         );
+    }
+
+    #[test]
+    fn publishes_unwrapped_hls_with_the_key_matching_its_available_folder() {
+        let directory = StagingDirectory::create(&std::env::temp_dir(), Language::En).unwrap();
+        let root = directory.path();
+        let staging = StagingDirectory::create(root, Language::En).unwrap();
+        let hls = staging.path().join("hls");
+        fs::create_dir(&hls).unwrap();
+        fs::create_dir(root.join("lesson")).unwrap();
+        fs::write(root.join("lesson-2.zip"), "earlier output").unwrap();
+        fs::write(
+            hls.join(PLAYLIST),
+            format!("#EXT-X-KEY:METHOD=AES-128,URI=\"{STAGED_KEY}\"\nsegment-00000.ts\n"),
+        )
+        .unwrap();
+        fs::write(hls.join(STAGED_KEY), [17; 16]).unwrap();
+        fs::write(hls.join("segment-00000.ts"), b"segment").unwrap();
+        let settings = Settings {
+            zip: false,
+            ..Settings::default()
+        };
+        let context = ConversionContext {
+            cancel: &AtomicBool::new(false),
+            language: Language::En,
+        };
+
+        assert_eq!(
+            preview_reserved(root, "lesson", &settings, |_| false),
+            root.join("lesson-3")
+        );
+        let playlist = publish(
+            &staging.path().join("output.zip"),
+            &hls,
+            root,
+            "lesson",
+            &settings,
+            context,
+        )
+        .unwrap();
+        assert_eq!(playlist, root.join("lesson-3").join(PLAYLIST));
+        assert!(
+            fs::read_to_string(&playlist)
+                .unwrap()
+                .contains("\"lesson-3.key\"")
+        );
+        let published = playlist.parent().unwrap();
+        assert_eq!(fs::read(published.join("lesson-3.key")).unwrap(), [17; 16]);
+        assert!(published.join("segment-00000.ts").is_file());
+        assert!(!published.join(STAGED_KEY).exists());
+        assert!(root.join("lesson").is_dir());
+        assert_eq!(
+            fs::read_to_string(root.join("lesson-2.zip")).unwrap(),
+            "earlier output"
+        );
+    }
+
+    #[test]
+    fn publishing_a_directory_does_not_replace_an_existing_empty_directory() {
+        let temporary = StagingDirectory::create(&std::env::temp_dir(), Language::En).unwrap();
+        let source = temporary.path().join("staging");
+        let destination = temporary.path().join("output");
+        fs::create_dir(&source).unwrap();
+        fs::create_dir(&destination).unwrap();
+        fs::write(source.join(PLAYLIST), b"staged").unwrap();
+        let error = move_without_overwrite(&source, &destination).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+        assert!(source.join(PLAYLIST).is_file());
+        assert!(!destination.join(PLAYLIST).exists());
     }
 
     #[test]

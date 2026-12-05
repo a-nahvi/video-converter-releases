@@ -10,7 +10,7 @@ use std::{
 };
 use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
-fn key_name(stem: &str) -> String {
+pub(crate) fn key_name(stem: &str) -> String {
     format!("{stem}.key")
 }
 
@@ -38,23 +38,14 @@ pub(crate) fn pack(
     let cancel = context.cancel;
     let mut zip = ZipWriter::new(BufWriter::new(File::create(path)?)).set_auto_large_file();
     if settings.format == Format::Hls {
-        let mut playlist = fs::read_to_string(artifact.join(PLAYLIST))?;
-        if settings.encrypt {
+        let playlist = if settings.encrypt {
             let key = key_name(stem);
-            let staged_uri = format!("URI=\"{STAGED_KEY}\"");
-            if !playlist.contains(&staged_uri) {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    context.language.text(
-                        "کلید HLS در فهرست پخش پیدا نشد.",
-                        "The HLS key is missing from the playlist.",
-                    ),
-                ));
-            }
-            // Leave spaces and Unicode literal for local HLS readers as well as browsers.
-            playlist = playlist.replace(&staged_uri, &format!("URI=\"{key}\""));
+            let playlist = playlist_with_key(artifact, STAGED_KEY, &key, context.language)?;
             add_file(&mut zip, &key, &artifact.join(STAGED_KEY), cancel)?;
-        }
+            playlist
+        } else {
+            fs::read_to_string(artifact.join(PLAYLIST))?
+        };
         zip.start_file(PLAYLIST, stored())?;
         zip.write_all(playlist.as_bytes())?;
         for entry in fs::read_dir(artifact)? {
@@ -72,6 +63,38 @@ pub(crate) fn pack(
     let mut file = zip.finish()?;
     file.flush()?;
     file.get_ref().sync_all()
+}
+
+fn playlist_with_key(
+    directory: &Path,
+    previous_key: &str,
+    key: &str,
+    language: Language,
+) -> io::Result<String> {
+    let playlist = fs::read_to_string(directory.join(PLAYLIST))?;
+    let staged_uri = format!("URI=\"{previous_key}\"");
+    if !playlist.contains(&staged_uri) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            language.text(
+                "کلید HLS در فهرست پخش پیدا نشد.",
+                "The HLS key is missing from the playlist.",
+            ),
+        ));
+    }
+    // Leave spaces and Unicode literal for local HLS readers as well as browsers.
+    Ok(playlist.replace(&staged_uri, &format!("URI=\"{key}\"")))
+}
+
+pub(crate) fn rename_hls_key(
+    directory: &Path,
+    previous_key: &str,
+    key: &str,
+    language: Language,
+) -> io::Result<()> {
+    let playlist = playlist_with_key(directory, previous_key, key, language)?;
+    fs::rename(directory.join(previous_key), directory.join(key))?;
+    fs::write(directory.join(PLAYLIST), playlist)
 }
 
 fn add_file(

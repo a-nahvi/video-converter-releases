@@ -1,7 +1,7 @@
 <div align="center">
   <h1>Video Converter</h1>
-  <p>Batch video conversion for Windows and Linux. Create encrypted HLS packages or MP4 and WebM archives on your device, in English or Persian.</p>
-  <h2><a href="https://github.com/a-nahvi/video-converter-releases/releases/download/v1.8.0/VideoConverter-1.8.0-windows-x64-setup.exe">Download for Windows x64</a></h2>
+  <p>Batch video conversion for Windows and Linux. Export encrypted HLS, MP4 and WebM on your device, with optional ZIP per video and an English or Persian interface.</p>
+  <h2><a href="https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.0/VideoConverter-1.9.0-windows-x64-setup.exe">Download for Windows x64</a></h2>
   <p><a href="#linux-x64">Linux packages</a> · <a href="README.fa.md">راهنمای فارسی</a> · <a href="https://github.com/a-nahvi/video-converter-releases/releases/latest">Latest release</a></p>
 </div>
 
@@ -14,31 +14,32 @@
 
 | Download | Use on | Install or run |
 | --- | --- | --- |
-| [AppImage](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.8.0/VideoConverter-1.8.0-linux-x64.AppImage) | Linux x64 with glibc 2.35 or later | `chmod +x VideoConverter-1.8.0-linux-x64.AppImage` then `./VideoConverter-1.8.0-linux-x64.AppImage` |
-| [DEB](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.8.0/VideoConverter-1.8.0-linux-x64.deb) | Ubuntu 22.04+, Debian 12+ | `sudo apt install ./VideoConverter-1.8.0-linux-x64.deb` |
-| [RPM](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.8.0/VideoConverter-1.8.0-linux-x64.rpm) | Fedora x64 | `sudo dnf install ./VideoConverter-1.8.0-linux-x64.rpm` |
+| [AppImage](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.0/VideoConverter-1.9.0-linux-x64.AppImage) | Linux x64 with glibc 2.35 or later | `chmod +x VideoConverter-1.9.0-linux-x64.AppImage` then `./VideoConverter-1.9.0-linux-x64.AppImage` |
+| [DEB](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.0/VideoConverter-1.9.0-linux-x64.deb) | Ubuntu 22.04+, Debian 12+ | `sudo apt install ./VideoConverter-1.9.0-linux-x64.deb` |
+| [RPM](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.0/VideoConverter-1.9.0-linux-x64.rpm) | Fedora x64 | `sudo dnf install ./VideoConverter-1.9.0-linux-x64.rpm` |
 
 On a system without FUSE 2, run the AppImage with `--appimage-extract-and-run`. The three packages include FFmpeg and FFprobe with the encoders used by the app. [Release notes and checksums](https://github.com/a-nahvi/video-converter-releases/releases/latest)
 
-![Video Converter with a batch of sample videos and estimated ZIP sizes](docs/video-converter.png)
+![Video Converter with a batch of sample videos and estimated output sizes](docs/video-converter.png)
 
 ## Convert a batch
 
 1. Drop videos into the app or add them with the file picker.
-2. In **Settings** (تنظیمات), choose the output format, quality, resolution and destination. The queue shows an estimated size range for each output before you start.
-3. Review or edit the suggested Finglish filenames. Start the batch, then use **History** (تاریخچه) to play the result, locate its ZIP in your file manager or remove the history entry.
+2. Select the gear in a queue row to choose that video's format, ZIP packaging and name. The queue shows the output name and estimated size before conversion.
+3. Use **Settings** (تنظیمات) to change the defaults, quality, resolution or destination for future jobs.
+4. Start the batch. In **History** (تاریخچه), you can play a result, locate it in your file manager or remove its history entry.
 
 ## App language
 
 In **Settings → App language** (تنظیمات ← زبان برنامه), choose English for a left-to-right layout or فارسی for a right-to-left layout. The app applies the change immediately and remembers it when you reopen it.
 
-| Output | Contents of each ZIP | Default destination beside the input |
+| Output | Saved files | Default destination beside the input |
 | --- | --- | --- |
 | HLS | `playlist.m3u8`, `.ts` segments and a `.key` file when AES-128 is on | `output_hls` |
 | MP4 | H.264 video with AAC audio when present | `output_video` |
 | WebM | VP9 video with Opus audio when present | `output_video` |
 
-HLS is selected by default, with 10-second segments, AES-128 encryption and a maximum width of 1024 px. The app keeps the original aspect ratio. For `session-01.zip`, the encryption key is named `session-01.key`. The playlist references that key by its relative path. Extract and keep the HLS files together for playback or hosting.
+ZIP packaging and HLS are enabled by default, with 10-second segments, AES-128 encryption and a maximum width of 1024 px. Without ZIP, MP4 and WebM save as normal video files. HLS saves as a folder with its playlist, segments and matching key. Keep the HLS files together for playback or hosting.
 
 ## Updates and local processing
 
@@ -67,7 +68,7 @@ The packaging guide lists the Tauri libraries and FFmpeg build dependencies for 
 bash desktop/installer/build-linux.sh
 ```
 
-The build writes AppImage, DEB and RPM to `desktop/dist`. A clean checkout generates its own application icon and uses text labels for controls when the publisher's icon set is unavailable. [Packaging guide](desktop/installer/README.md) · [Build and test workflow](.github/workflows/desktop.yml)
+The build writes AppImage, DEB and RPM to `desktop/dist`. Official Windows and Linux packages include rendered Iconly assets and hover animations. A clean checkout uses text labels for controls when the publisher's artwork is unavailable. [Packaging guide](desktop/installer/README.md) · [Build and test workflow](.github/workflows/desktop.yml)
 
 ## License
 

@@ -11,6 +11,19 @@ if [[ $(uname -m) != x86_64 ]]; then
 fi
 
 mkdir -p icons "$desktop/dist"
+if [[ ${VC_PUBLISHER_BUILD:-0} == 1 ]]; then
+  for asset in icons/icon.png ../frontend/vendor/app-icon.png \
+    ../frontend/vendor/iconly/{video,film-motion,history-motion,folder-motion,settings-motion,refresh-motion}.png; do
+    if [[ ! -s "$asset" ]]; then
+      printf 'The publisher artwork is missing: %s\n' "$asset" >&2
+      exit 1
+    fi
+  done
+  if compgen -G '../frontend/vendor/iconly/*.svg' > /dev/null; then
+    printf 'The publisher build needs the rendered Iconly resources.\n' >&2
+    exit 1
+  fi
+fi
 if [[ ! -f icons/icon.png ]]; then
   # Generate a clean-checkout icon without depending on the publisher's artwork.
   rsvg-convert --width 256 --height 256 > icons/icon.png <<'SVG'

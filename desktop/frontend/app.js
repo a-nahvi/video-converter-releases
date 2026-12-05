@@ -57,13 +57,29 @@ function currentSelection() {
 }
 
 function requestItems(items) {
-  return items.map(({ path, stem }) => ({ path, stem }));
+  return items.map(outputRequest);
+}
+
+function outputRequest({ path, stem, format, zip }) {
+  return { path, stem, format, zip };
 }
 
 function requestPreviews(items) {
-  return items.map(({ path, stem, bytes, duration, width, height, frameRate, videoBitrate, hasAudio }) => ({
-    path, stem, bytes, video: { duration, width, height, frameRate, videoBitrate, hasAudio },
-  }));
+  return items.map((item) => {
+    const { bytes, duration, width, height, frameRate, videoBitrate, hasAudio } = item;
+    return { ...outputRequest(item), bytes, video: { duration, width, height, frameRate, videoBitrate, hasAudio } };
+  });
+}
+
+function effectiveOutput(item) {
+  return {
+    format: item.format ?? preferences.settings.format,
+    zip: item.zip ?? preferences.settings.zip,
+  };
+}
+
+function packagingLabel(zip) {
+  return zip ? "ZIP" : t("withoutZip");
 }
 
 function showAlert(message) {
@@ -127,6 +143,9 @@ function updateRow(item) {
   output.textContent = outputPath ? displayName(outputPath)
     : t(previewPending ? "calculating" : "noOutputName");
   output.title = outputPath || "";
+  const { format, zip } = item.completedOptions || effectiveOutput(item);
+  row.querySelector(".output-format").textContent = formatNames[format];
+  row.querySelector(".output-packaging").textContent = packagingLabel(zip);
   status.textContent = item.status === "running"
     ? t("runningProgress", { percent: percent.format(item.progress / 100) }) : t(`status_${item.status}`);
   const meta = row.querySelector(".file-meta");
@@ -137,8 +156,9 @@ function updateRow(item) {
   row.querySelector(".play-output").hidden = !item.output || !window.playConvertedOutput;
   row.querySelector(".show-file").hidden = !item.output;
   row.querySelector(".remove-file").disabled = active !== null;
-  row.querySelector(".rename-file").hidden = item.status === "done";
-  row.querySelector(".rename-file").disabled = active !== null;
+  const outputButton = row.querySelector(".row-output-button");
+  outputButton.hidden = item.status === "done";
+  outputButton.disabled = active !== null;
   progress.hidden = item.status !== "running";
   progress.value = item.progress;
   error.hidden = !item.error;
@@ -162,7 +182,7 @@ function addRow(item) {
     updateChrome();
     schedulePreview();
   });
-  row.querySelector(".rename-file").addEventListener("click", () => editName(item));
+  row.querySelector(".row-output-button").addEventListener("click", () => editOutput(item));
   row.querySelector(".play-output").addEventListener("click", () => playOutput(item.output));
   row.querySelector(".show-file").addEventListener("click", () => reveal(item.output, "reveal_file"));
   ui["queue-list"].append(row);
@@ -175,7 +195,6 @@ function updateChrome() {
   const waiting = currentSelection();
   const completed = Array.from(files.values()).filter((item) => item.output);
   const retryOnly = waiting.length > 0 && waiting.every((item) => item.status !== "ready");
-  ui["add-files"].disabled = !canAdd;
   ui["drop-choose"].disabled = !canAdd;
   ui["drop-zone"].setAttribute("aria-disabled", String(!canAdd));
   ui["settings-controls"].disabled = !loaded || active !== null || installingUpdate;
@@ -230,6 +249,7 @@ function renderPreferences() {
   i18n.setLanguage(language);
   ui.language.value = language === "en" ? "en" : "fa";
   ui.format.value = settings.format;
+  ui["zip-output"].checked = settings.zip;
   ui.quality.value = settings.quality;
   ui.resolution.value = settings.maxWidth ? `width-${settings.maxWidth}` : settings.maxHeight ?? "";
   ui["segment-seconds"].value = settings.segmentSeconds;
@@ -238,7 +258,8 @@ function renderPreferences() {
   ui.encrypt.checked = settings.encrypt;
   ui.finglish.checked = finglish;
   ui["format-help"].textContent = t(`format_${settings.format}`);
-  ui["hls-settings"].hidden = settings.format !== "hls";
+  ui["row-format"].options[0].textContent = t("useDefaultValue", { value: formatNames[settings.format] });
+  ui["row-zip"].options[0].textContent = t("useDefaultValue", { value: packagingLabel(settings.zip) });
   selectControls.sync();
 
   const destination = ui["destination-path"];
@@ -314,7 +335,7 @@ async function addFiles(paths) {
     if (items.length) lastBatch = null;
     for (const metadata of items) {
       if (files.has(metadata.path)) continue;
-      const item = { ...metadata, stem: null, status: "ready", progress: 0 };
+      const item = { ...metadata, stem: null, format: null, zip: null, status: "ready", progress: 0 };
       files.set(item.path, item);
       addRow(item);
     }
@@ -362,10 +383,13 @@ async function chooseDestination() {
   }
 }
 
-function editName(item) {
+function editOutput(item) {
   editing = item;
   ui["rename-original"].textContent = item.name;
   ui["rename-input"].value = item.stem || "";
+  ui["row-format"].value = item.format || "";
+  ui["row-zip"].value = item.zip === null ? "" : item.zip ? "zip" : "direct";
+  selectControls.sync();
   const outputPath = item.preview;
   if (outputPath) {
     const name = basename(outputPath);
@@ -377,9 +401,12 @@ function editName(item) {
   ui["rename-dialog"].showModal();
 }
 
-function applyName(stem) {
+function applyOutput() {
   if (!editing) return;
-  editing.stem = stem;
+  editing.stem = ui["rename-input"].value.trim() || null;
+  editing.format = ui["row-format"].value || null;
+  const zip = ui["row-zip"].value;
+  editing.zip = zip === "" ? null : zip === "zip";
   ui["rename-dialog"].close();
   schedulePreview();
 }
@@ -435,7 +462,7 @@ function renderHistory(entries) {
       play.hidden = false;
       revealFile.hidden = false;
       play.addEventListener("click", () => playOutput(item.output));
-      revealFile.addEventListener("click", () => reveal(item.output, "show_in_explorer"));
+      revealFile.addEventListener("click", () => reveal(item.output, "reveal_file"));
     }
     row.querySelector(".history-remove").addEventListener("click", () => confirmHistoryDelete(item.id));
     const meta = row.querySelector(".history-meta");
@@ -443,7 +470,9 @@ function renderHistory(entries) {
     format.textContent = formatNames[item.settings.format];
     const quality = document.createElement("span");
     quality.textContent = t(`quality_${item.settings.quality}`);
-    meta.append(format, quality);
+    const packaging = document.createElement("span");
+    packaging.textContent = packagingLabel(item.output ? /\.zip$/i.test(item.output) : item.settings.zip);
+    meta.append(format, packaging, quality);
     row.querySelector(".queue-status").textContent = t(`status_${item.status}`);
     if (validTime) {
       const stamp = row.querySelector("time");
@@ -593,6 +622,7 @@ function jobUpdate({ payload }) {
   item.progress = payload.progress ?? 0;
   item.output = payload.output || null;
   item.error = payload.error || null;
+  if (item.status === "done") item.completedOptions = effectiveOutput(item);
   updateRow(item);
   updateChrome();
 }
@@ -645,23 +675,23 @@ function attachControls() {
   });
   ui["history-convert"].addEventListener("click", () => {
     showView("conversion");
-    (ui["add-files"].disabled ? ui["conversion-nav"] : ui["add-files"]).focus();
+    (ui["drop-choose"].disabled ? ui["conversion-nav"] : ui["drop-choose"]).focus();
   });
   ui["dismiss-alert"].addEventListener("click", dismissAlert);
-  ui["add-files"].addEventListener("click", chooseFiles);
   ui["drop-choose"].addEventListener("click", chooseFiles);
   ui["choose-destination"].addEventListener("click", chooseDestination);
   ui["reset-destination"].addEventListener("click", () => changePreferences((value) => { value.outputDirectory = null; }, true));
   ui.finglish.addEventListener("change", ({ target }) => changePreferences((value) => { value.finglish = target.checked; }, true));
   const settingControls = {
     format: ["format", (node) => node.value],
+    "zip-output": ["zip", (node) => node.checked],
     quality: ["quality", (node) => node.value],
     "segment-seconds": ["segmentSeconds", (node) => node.checkValidity() && node.value ? node.valueAsNumber : preferences.settings.segmentSeconds],
     encrypt: ["encrypt", (node) => node.checked],
   };
   for (const [control, [key, read]] of Object.entries(settingControls)) {
     ui[control].addEventListener("change", ({ target }) => {
-      changePreferences(({ settings }) => { settings[key] = read(target); }, key === "format" || key === "quality");
+      changePreferences(({ settings }) => { settings[key] = read(target); }, ["format", "zip", "quality"].includes(key));
     });
   }
   ui.resolution.addEventListener("change", ({ target }) => {
@@ -691,18 +721,24 @@ function attachControls() {
     if (item) void reveal(parentPath(item.output), "open_folder");
   });
   ui["close-rename"].addEventListener("click", () => ui["rename-dialog"].close());
-  ui["rename-dialog"].addEventListener("close", () => { editing = null; });
-  ui["reset-rename"].addEventListener("click", () => applyName(null));
+  ui["rename-dialog"].addEventListener("close", () => {
+    selectControls.close();
+    editing = null;
+  });
+  ui["reset-rename"].addEventListener("click", () => {
+    ui["rename-input"].value = "";
+    ui["rename-input"].focus();
+  });
   ui["rename-form"].addEventListener("submit", (event) => {
     event.preventDefault();
-    applyName(ui["rename-input"].value.trim() || null);
+    applyOutput();
   });
 }
 
 async function initialize() {
   const localIcon = new Image();
   localIcon.addEventListener("load", () => document.documentElement.classList.remove("text-actions"), { once: true });
-  localIcon.src = "vendor/iconly/video.svg";
+  localIcon.src = "vendor/iconly/video.png";
   attachControls();
   try {
     const [saved] = await Promise.all([

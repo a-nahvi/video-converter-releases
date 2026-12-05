@@ -11,4 +11,4 @@ The Linux packages bundle separate FFmpeg and FFprobe 9.1 executables built with
 - The app uses Bootstrap under the MIT License. [Bootstrap license](https://github.com/twbs/bootstrap/blob/main/LICENSE)
 - HLS playback uses hls.js under the Apache License 2.0. [hls.js license](https://github.com/video-dev/hls.js/blob/master/LICENSE)
 - The Persian interface uses the Vazirmatn typeface under the SIL Open Font License 1.1. [Vazirmatn license](https://github.com/rastikerdar/vazirmatn/blob/master/OFL.txt)
-- Interface icons and animations are from Iconly. [Iconly licensing guide](https://iconly.pro/pages/licensing-guide)
+- Official Windows and Linux packages embed rendered interface icons and animations from Iconly. Publisher artwork is prepared outside the source repository. [Iconly licensing guide](https://iconly.pro/pages/licensing-guide)

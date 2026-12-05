@@ -2,9 +2,9 @@
 
 # مبدل ویدیو برای ویندوز و لینوکس
 
-ویدیوها را به‌صورت دسته‌ای روی دستگاه تبدیل کنید و برای هر ویدیو یک ZIP جدا بگیرید. برنامه رابط فارسی و انگلیسی دارد و از HLS رمزگذاری‌شده، MP4 و WebM پشتیبانی می‌کند.
+ویدیوها را به‌صورت دسته‌ای روی دستگاه تبدیل کنید و قالب و بسته‌بندی هر فایل را جداگانه انتخاب کنید. برنامه رابط فارسی و انگلیسی دارد و از HLS رمزگذاری‌شده، MP4 و WebM پشتیبانی می‌کند.
 
-## [دانلود نصب‌کنندهٔ ویندوز ۶۴ بیتی](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.8.0/VideoConverter-1.8.0-windows-x64-setup.exe)
+## [دانلود نصب‌کنندهٔ ویندوز ۶۴ بیتی](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.0/VideoConverter-1.9.0-windows-x64-setup.exe)
 
 [English](README.md) · [آخرین انتشار](https://github.com/a-nahvi/video-converter-releases/releases/latest)
 
@@ -14,9 +14,9 @@
 
 | بسته | کاربرد | دریافت |
 | --- | --- | --- |
-| AppImage | اجرای قابل‌حمل با مجوز اجرایی روی لینوکس x64 | [دانلود AppImage](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.8.0/VideoConverter-1.8.0-linux-x64.AppImage) |
-| DEB | نصب در Ubuntu 22.04 به بعد و Debian 12 به بعد با `apt` | [دانلود DEB](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.8.0/VideoConverter-1.8.0-linux-x64.deb) |
-| RPM | نصب در Fedora با `dnf` | [دانلود RPM](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.8.0/VideoConverter-1.8.0-linux-x64.rpm) |
+| AppImage | اجرای قابل‌حمل با مجوز اجرایی روی لینوکس x64 | [دانلود AppImage](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.0/VideoConverter-1.9.0-linux-x64.AppImage) |
+| DEB | نصب در Ubuntu 22.04 به بعد و Debian 12 به بعد با `apt` | [دانلود DEB](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.0/VideoConverter-1.9.0-linux-x64.deb) |
+| RPM | نصب در Fedora با `dnf` | [دانلود RPM](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.0/VideoConverter-1.9.0-linux-x64.rpm) |
 
 موتور تبدیل همراه هر سه بسته است. دستورهای نصب و هش فایل‌ها در راهنمای انگلیسی و صفحهٔ انتشار آمده‌اند. [دستورهای نصب لینوکس](README.md#linux-x64) · [صفحهٔ انتشار](https://github.com/a-nahvi/video-converter-releases/releases/latest)
 
@@ -26,13 +26,13 @@
 
 ۱. فایل‌ها را روی برنامه رها کنید یا با انتخاب‌گر فایل به صف اضافه کنید.
 
-۲. در **تنظیمات**، قالب، کیفیت، وضوح تصویر و مسیر ذخیره را انتخاب کنید. صف، بازهٔ تخمینی حجم خروجی هر فایل را پیش از تبدیل نشان می‌دهد.
+۲. در همان ردیف روی آیکن چرخ‌دنده بزنید و قالب، ZIP و نام خروجی آن ویدیو را انتخاب کنید. صف نام و بازهٔ تخمینی حجم خروجی را پیش از تبدیل نشان می‌دهد.
 
-۳. در صورت نیاز نام پیشنهادی فینگلیش را در صف ویرایش کنید و تبدیل را شروع کنید. از **تاریخچه** می‌توانید پخش را باز کنید، ZIP را در مدیر فایل پیدا کنید یا رکورد تاریخچه را حذف کنید.
+۳. برای تغییر پیش‌فرض‌ها، کیفیت، وضوح یا مسیر ذخیره از **تنظیمات** استفاده کنید. از **تاریخچه** می‌توانید خروجی را پخش کنید، در مدیر فایل پیدا کنید یا رکوردش را حذف کنید.
 
-پیش‌فرض‌ها **HLS**، قطعه‌های **۱۰ ثانیه‌ای**، رمزگذاری **AES-128** و حداکثر عرض **۱۰۲۴ پیکسل** هستند. نسبت تصویر حفظ می‌شود و نام فینگلیش از ابتدا فعال است. برای نمونه، ZIP با نام `session-01.zip` شامل `playlist.m3u8`، قطعه‌های `.ts` و کلید `session-01.key` است. برای پخش یا انتشار HLS، فایل‌های ZIP را استخراج کنید و کنار هم نگه دارید.
+پیش‌فرض‌ها **ZIP**، **HLS**، قطعه‌های **۱۰ ثانیه‌ای**، رمزگذاری **AES-128** و حداکثر عرض **۱۰۲۴ پیکسل** هستند. نسبت تصویر حفظ می‌شود و نام فینگلیش از ابتدا فعال است. با انتخاب **بدون ZIP**، خروجی MP4 یا WebM فایل ویدیویی است و HLS در پوشه‌ای با `playlist.m3u8`، قطعه‌ها و کلید هم‌نام ذخیره می‌شود.
 
-اگر مسیر دیگری انتخاب نکنید، ZIP قالب HLS در `output_hls` و ZIP قالب MP4 یا WebM در `output_video` کنار ویدیوی ورودی ذخیره می‌شود.
+مسیر پیش‌فرض HLS پوشهٔ `output_hls` و مسیر MP4 و WebM پوشهٔ `output_video` کنار ویدیوی ورودی است.
 
 ## به‌روزرسانی
 
@@ -48,6 +48,6 @@
 
 ## سورس و مجوز
 
-کد مبدل با مجوز MIT منتشر می‌شود. در ساخت از سورس عمومی، آیکن برنامه همان‌جا ساخته می‌شود و کنترل‌ها برچسب متنی دارند. [دستور ساخت](README.md#build-from-source) · [مجوز MIT](LICENSE)
+کد مبدل با مجوز MIT منتشر می‌شود. بسته‌های رسمی ویندوز و لینوکس خروجی رندرشدهٔ آیکن‌ها و انیمیشن‌های Iconly را دارند. ساخت از سورس عمومی با برچسب متنی کنترل‌ها هم کار می‌کند. [دستور ساخت](README.md#build-from-source) · [مجوز MIT](LICENSE)
 
 </div>

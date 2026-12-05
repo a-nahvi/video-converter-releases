@@ -114,6 +114,14 @@ fn write_atomic(
 struct InputItem {
     path: PathBuf,
     stem: Option<String>,
+    format: Option<Format>,
+    zip: Option<bool>,
+}
+
+struct OutputPlan {
+    base: PathBuf,
+    stem: String,
+    settings: Settings,
 }
 
 #[derive(Serialize)]
@@ -402,21 +410,15 @@ fn validate_preferences(preferences: &Preferences) -> Result<(), String> {
             )
             .into());
     }
-    if matches!(preferences.settings.format, Format::Hls)
-        && !(2..=30).contains(&preferences.settings.segment_seconds)
-    {
-        return Err(language
-            .text(
-                "مدت هر قطعهٔ HLS باید بین ۲ تا ۳۰ ثانیه باشد.",
-                "HLS segments must be between 2 and 30 seconds long.",
-            )
-            .into());
-    }
-    Ok(())
+    settings.validate_hls(language)
 }
 
-fn destination(item: &InputItem, preferences: &Preferences) -> Result<(PathBuf, String), String> {
+fn plan_output(item: &InputItem, preferences: &Preferences) -> Result<OutputPlan, String> {
     let language = preferences.language;
+    let mut settings = preferences.settings.clone();
+    settings.format = item.format.unwrap_or(settings.format);
+    settings.zip = item.zip.unwrap_or(settings.zip);
+    settings.validate_hls(language)?;
     if !item.path.is_absolute() {
         return Err(language
             .text(
@@ -432,7 +434,7 @@ fn destination(item: &InputItem, preferences: &Preferences) -> Result<(PathBuf, 
                 "پوشهٔ فایل ورودی پیدا نشد.",
                 "Could not find the input file's folder.",
             ))?;
-            let folder = if matches!(preferences.settings.format, Format::Hls) {
+            let folder = if settings.format == Format::Hls {
                 "output_hls"
             } else {
                 "output_video"
@@ -452,11 +454,15 @@ fn destination(item: &InputItem, preferences: &Preferences) -> Result<(PathBuf, 
             preferences.finglish,
         ),
     };
-    if preferences.settings.format == Format::Hls {
+    if settings.format == Format::Hls {
         // These characters have special meaning in a relative HLS key URI.
         stem = stem.replace(['#', '%'], "-");
     }
-    Ok((base, stem))
+    Ok(OutputPlan {
+        base,
+        stem,
+        settings,
+    })
 }
 
 fn path_key(path: &Path) -> PathBuf {
@@ -478,19 +484,18 @@ async fn preview_outputs(
         items
             .iter()
             .map(|item| {
-                let (base, stem) = destination(&item.input, &preferences)?;
-                let output =
-                    engine::preview_reserved(&base, &stem, preferences.settings.format, |path| {
-                        reserved.contains(&path_key(path))
-                    });
-                reserved.insert(path_key(&output));
+                let OutputPlan {
+                    base,
+                    stem,
+                    settings,
+                } = plan_output(&item.input, &preferences)?;
+                let target = engine::preview_reserved(&base, &stem, &settings, |path| {
+                    reserved.contains(&path_key(path))
+                });
+                reserved.insert(path_key(&target));
                 Ok(OutputPreview {
-                    path: output,
-                    estimate: engine::estimate_output_size(
-                        &item.video,
-                        item.bytes,
-                        &preferences.settings,
-                    ),
+                    path: engine::output_path(target, &settings),
+                    estimate: engine::estimate_output_size(&item.video, item.bytes, &settings),
                 })
             })
             .collect()
@@ -516,7 +521,7 @@ fn start_batch(
     let work = items
         .into_iter()
         .filter(|item| seen.insert(path_key(&item.path)))
-        .map(|item| destination(&item, &preferences).map(|dest| (item.path, dest)))
+        .map(|item| plan_output(&item, &preferences).map(|plan| (item.path, plan)))
         .collect::<Result<Vec<_>, _>>()?;
     let (ffmpeg, ffprobe) = encoder_tools(&app, language)?;
     let cancel = Arc::new(AtomicBool::new(false));
@@ -543,13 +548,20 @@ fn start_batch(
     }
 
     async_runtime::spawn_blocking(move || {
-        let settings = &preferences.settings;
         let context = engine::ConversionContext {
             cancel: &cancel,
             language,
         };
         let state = app.state::<AppState>();
-        for (path, (base, stem)) in work {
+        for (
+            path,
+            OutputPlan {
+                base,
+                stem,
+                settings,
+            },
+        ) in work
+        {
             let event = |status, progress, output: Option<&Path>, error: Option<&str>| {
                 let _ = app.emit_to(
                     "main",
@@ -570,7 +582,7 @@ fn start_batch(
                 let progress = if output.is_some() { 100 } else { 0 };
                 event(status, progress, output, error);
                 let storage_error =
-                    history::record(&state.history_file, &path, settings, status, output, error)
+                    history::record(&state.history_file, &path, &settings, status, output, error)
                         .err()
                         .map(|error| error.to_string());
                 let _ = app.emit_to("main", "history-changed", storage_error);
@@ -587,7 +599,7 @@ fn start_batch(
                     &path,
                     &base,
                     &stem,
-                    settings,
+                    &settings,
                     info.duration,
                     context,
                     |progress| {
@@ -777,11 +789,17 @@ async fn prepare_player(app: AppHandle, path: PathBuf) -> Result<PlayerSource, S
             .is_some_and(|extension| extension == "m3u8")
             && let Some(directory) = path.parent()
         {
+            let key = directory
+                .file_name()
+                .and_then(|name| name.to_str())
+                .map(archive::key_name);
             for entry in fs::read_dir(directory).map_err(|error| error.to_string())? {
                 let entry = entry.map_err(|error| error.to_string())?;
                 let name = entry.file_name();
                 let name = name.to_string_lossy();
-                if (name == engine::STAGED_KEY || engine::is_hls_segment(&name))
+                let hls_key = (name == engine::STAGED_KEY || key.as_deref() == Some(name.as_ref()))
+                    && entry.metadata().is_ok_and(|metadata| metadata.len() == 16);
+                if (hls_key || engine::is_hls_segment(&name))
                     && entry.file_type().is_ok_and(|kind| kind.is_file())
                 {
                     allow(&entry.path())?;

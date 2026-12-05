@@ -1,6 +1,6 @@
 [package]
 name = "video-converter"
-version = "1.8.0"
+version = "1.9.0"
 description = "A desktop workbench for local video conversion"
 license = "MIT"
 edition = "2024"
@@ -27,6 +27,7 @@ http-range = "0.1"
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 rfd = { version = "0.15", default-features = false, features = ["gtk3"] }
+rustix = { version = "1", features = ["fs"] }
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt"] }
 tokio-util = { version = "0.7", features = ["io"] }
 

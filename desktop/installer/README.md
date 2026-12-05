@@ -16,6 +16,17 @@ bash desktop/installer/build-linux.sh
 
 اسکریپت، سورس FFmpeg و کدک‌های H.264، VP9 و Opus را با SHA-256 ثابت بررسی می‌کند و موتور تبدیل را همراه هر سه بسته می‌سازد. `desktop/dist` شامل AppImage، DEB، RPM و آرشیو سورس موتور لینوکس است. همین چهار فایل در خروجی `video-converter-linux-x64` در GitHub Actions هم در دسترس‌اند. [تنظیمات AppImage در Tauri](https://v2.tauri.app/distribute/appimage/)
 
+## آماده‌سازی آیکن‌های انتشار
+
+در نسخهٔ کاری ناشر، از SVGهای منتخب Iconly خروجی PNG رندر کنید. اسکریپت اطلس‌های انیمیشن را هم کنار PNGها قرار می‌دهد. مسیر خروجی در Git نادیده گرفته می‌شود. آیکن برنامه را در `desktop/frontend/vendor/app-icon.png` و `desktop/src-tauri/icons/icon.png` قرار دهید. ویندوز برای نصب‌کننده به `desktop/src-tauri/icons/icon.ico` هم نیاز دارد.
+
+```bash
+bash desktop/installer/render-iconly.sh "/path/to/publisher-artwork" desktop/frontend/vendor/iconly
+VC_PUBLISHER_BUILD=1 bash desktop/installer/build-linux.sh
+```
+
+بسته‌های رسمی و ساخت GitHub Actions از یک سورس برنامه استفاده می‌کنند. فایل‌های رندرشده فقط در محیط بسته‌بندی ناشر آماده می‌شوند.
+
 ## ساخت ویندوز و امضای انتشار
 
 چهار فایل لینوکس را در `desktop/dist` روی سیستم ویندوز ناشر قرار دهید. سپس از ریشهٔ پروژه در PowerShell 7 اجرا کنید.

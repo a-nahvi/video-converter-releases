@@ -14,6 +14,13 @@ from zipfile import ZipFile
 
 
 SERVER = "http://127.0.0.1:4444"
+CASES = (
+    ("hls", True),
+    ("mp4", False),
+    ("webm", True),
+    ("hls", False),
+    ("webm", False),
+)
 
 
 def request(method, route, data=None):
@@ -42,6 +49,59 @@ def ready():
         return False
 
 
+def check_branding(session, js):
+    wait_until(lambda: js("return !document.documentElement.classList.contains('text-actions')"),
+               "packaged Iconly assets")
+    icons = js("return [...document.querySelectorAll('.app-nav .motion-icon')].map(icon => "
+               "[getComputedStyle(icon.querySelector('.icon')).maskImage, "
+               "getComputedStyle(icon, '::after').maskImage]);")
+    assert len(icons) == 4 and all("vendor/iconly/" in value for pair in icons for value in pair), icons
+    for selector in (".app-nav #conversion-nav", ".app-nav #history-nav", ".app-nav #settings-nav", ".app-nav #updates-nav"):
+        x, y = js("const box = document.querySelector(arguments[0]).getBoundingClientRect(); "
+                  "return [Math.round(box.x + box.width/2), Math.round(box.y + box.height/2)];", selector)
+        request("POST", session + "/actions", {"actions": [{
+            "type": "pointer", "id": "mouse", "parameters": {"pointerType": "mouse"},
+            "actions": [{"type": "pointerMove", "duration": 200, "x": x, "y": y}],
+        }]})
+        wait_until(lambda: js("const item = document.querySelector(arguments[0]); "
+                              "return item.matches(':hover') && "
+                              "getComputedStyle(item.querySelector('.motion-icon'), '::after').animationName "
+                              "=== 'iconly-frames';", selector), f"Iconly hover in {selector}")
+    assert js("return getComputedStyle(document.querySelector('#drop-choose .icon')).display !== 'none'")
+    print("Iconly action buttons and all four sidebar hover animations passed", flush=True)
+
+
+def verify_output(folder, output, output_format, zipped, ffmpeg):
+    assert output.is_file(), output
+    if zipped:
+        assert output.suffix == ".zip" and output.stem.isascii(), output
+        with ZipFile(output) as archive:
+            assert archive.testzip() is None
+            if output_format != "hls":
+                assert archive.namelist() == [f"{output.stem}.{output_format}"], archive.namelist()
+                return
+            extracted = folder / "player-fixture"
+            archive.extractall(extracted)
+        playlist = extracted / "playlist.m3u8"
+        stem = output.stem
+    elif output_format == "hls":
+        assert output.name == "playlist.m3u8" and output.parent.name.isascii(), output
+        assert not list(output.parent.parent.glob("*.zip"))
+        playlist, stem = output, output.parent.name
+    else:
+        assert output.suffix == f".{output_format}" and output.stem.isascii(), output
+        assert not list(output.parent.glob("*.zip"))
+        return
+    key = f"{stem}.key"
+    assert len((playlist.parent / key).read_bytes()) == 16
+    manifest = playlist.read_text(encoding="utf-8")
+    assert f'METHOD=AES-128,URI="{key}"' in manifest, manifest
+    assert len(list(playlist.parent.glob("segment-*.ts"))) >= 2
+    subprocess.run([ffmpeg, "-nostdin", "-v", "error", "-protocol_whitelist", "file,crypto,data",
+                    "-allowed_extensions", "ALL", "-i", str(playlist), "-frames:v", "1",
+                    "-f", "null", "-"], check=True, timeout=15)
+
+
 def app_smoke(session, folders, ffmpeg):
     def js(script, *args):
         return request("POST", session + "/execute/sync", {"script": script, "args": list(args)})
@@ -49,9 +109,13 @@ def app_smoke(session, folders, ffmpeg):
     wait_until(lambda: js("return typeof loaded !== 'undefined' && loaded"), "the main window")
     assert js("return [document.documentElement.lang, document.documentElement.dir]") == ["fa", "rtl"]
     assert js("return [preferences.settings.format, preferences.settings.maxWidth, "
-              "preferences.settings.segmentSeconds, preferences.settings.encrypt, preferences.finglish]") == [
-        "hls", 1024, 10, True, True
+              "preferences.settings.segmentSeconds, preferences.settings.encrypt, preferences.finglish, "
+              "preferences.settings.zip]") == [
+        "hls", 1024, 10, True, True, True
     ]
+    assert js("return !document.querySelector('#add-files') && !document.querySelector('#drop-choose').disabled")
+    if os.environ.get("VC_EXPECT_BRANDING") == "1":
+        check_branding(session, js)
 
     js("document.querySelector('#settings-nav').click();")
     js("const language = document.querySelector('#language'); language.value = 'en'; "
@@ -64,45 +128,49 @@ def app_smoke(session, folders, ffmpeg):
        "if (event === Hls.Events.ERROR && data.fatal) window.smokeHlsError = data.details; "
        "return trigger.call(this, event, data); }; }")
 
-    for output_format in ("hls", "mp4", "webm"):
-        folder, video = folders[output_format]
-        js("const format = document.querySelector('#format'); format.value = arguments[0]; "
-           "format.dispatchEvent(new Event('change', {bubbles:true})); "
-           "handleDrop({payload:{type:'drop', paths:[arguments[1]]}});", output_format, str(video))
-        wait_until(lambda: js("return !document.querySelector('#start-batch').disabled"),
-                   f"{output_format} size estimate")
-        assert js("return document.querySelector('#queue-list .size-number').textContent.trim().length > 0")
-        js("document.querySelector('#start-batch').click();")
+    paths = [str(video) for _, video in folders]
+    js("handleDrop({payload:{type:'drop', paths:arguments[0]}});", paths)
+    wait_until(lambda: js("return document.querySelectorAll('#queue-list tr').length") == len(CASES),
+               "all inputs in the queue")
 
-        def converted():
-            row = js("const row = document.querySelector('#queue-list tr'); "
-                     "return [row?.dataset.status, row?.querySelector('.queue-error-text').textContent];")
-            if row[0] == "error":
-                raise AssertionError(row[1])
-            return row[0] == "done"
+    for index, (output_format, zipped) in enumerate(CASES[1:], 1):
+        js("document.querySelectorAll('#queue-list .row-output-button')[arguments[0]].click();", index)
+        assert js("return document.querySelector('#rename-dialog').open")
+        for field, selected in (("row-format", output_format), ("row-zip", "zip" if zipped else "direct")):
+            js("const id = arguments[0]; const select = document.getElementById(id); "
+               "const index = [...select.options].findIndex(option => option.value === arguments[1]); "
+               "document.getElementById(id + '-trigger').click(); "
+               "document.getElementById(id + '-options').children[index].click();", field, selected)
+        js("document.querySelector('#rename-form button[type=submit]').click();")
+        wait_until(lambda: js("return editing === null"), "row output options to save")
 
-        wait_until(converted, f"{output_format} ZIP output", seconds=55)
-        output = folder / ("output_hls" if output_format == "hls" else "output_video")
-        packages = list(output.glob("*.zip"))
-        assert len(packages) == 1, packages
-        package = packages[0]
-        assert package.stem.isascii()
-        with ZipFile(package) as archive:
-            if output_format == "hls":
-                assert archive.testzip() is None
-                key = package.stem + ".key"
-                assert len(archive.read(key)) == 16
-                manifest = archive.read("playlist.m3u8").decode()
-                assert f'METHOD=AES-128,URI="{key}"' in manifest, manifest
-                assert len([name for name in archive.namelist() if name.endswith(".ts")]) >= 2
-                archive.extractall(folder / "player-fixture")
-                subprocess.run([ffmpeg, "-nostdin", "-v", "error", "-protocol_whitelist", "file,crypto,data",
-                                "-allowed_extensions", "ALL", "-i", str(folder / "player-fixture/playlist.m3u8"),
-                                "-frames:v", "1", "-f", "null", "-"], check=True, timeout=15)
-            else:
-                assert archive.namelist() == [f"{package.stem}.{output_format}"], archive.namelist()
+    wait_until(lambda: js("return !document.querySelector('#start-batch').disabled"), "mixed queue previews")
+    assert js("return [preferences.settings.format, preferences.settings.zip]") == ["hls", True]
+    previews = js("return [...document.querySelectorAll('#queue-list tr')].map(row => "
+                  "[row.querySelector('.output-name').title, row.querySelector('.output-format').textContent, "
+                  "row.querySelector('.output-packaging').textContent, row.querySelector('.size-number').textContent]);")
+    js("document.querySelector('#start-batch').click();")
 
-        js("window.smokeHlsError = null; document.querySelector('#queue-list .play-output').click();")
+    def converted():
+        rows = js("return [...document.querySelectorAll('#queue-list tr')].map(row => "
+                  "[row.dataset.status, row.querySelector('.queue-error-text').textContent]);")
+        for status, error in rows:
+            if status == "error":
+                raise AssertionError(error)
+        return all(status == "done" for status, _ in rows)
+
+    wait_until(converted, "single batch with mixed output formats and packaging", seconds=90)
+    for index, (output_format, zipped) in enumerate(CASES):
+        folder, _ = folders[index]
+        name, display_format, packaging, estimate = previews[index]
+        output = Path(js("return document.querySelectorAll('#queue-list .output-name')[arguments[0]].title", index))
+        assert output == Path(name), (name, output)
+        assert display_format.lower() == output_format and packaging == ("ZIP" if zipped else "Without ZIP")
+        assert estimate and estimate not in ("Unknown", "Estimating…"), estimate
+        assert output.is_relative_to(folder / ("output_hls" if output_format == "hls" else "output_video"))
+        verify_output(folder, output, output_format, zipped, ffmpeg)
+        js("window.smokeHlsError = null; document.querySelectorAll('#queue-list .play-output')[arguments[0]].click();",
+           index)
 
         def player_ready():
             video_state = js("const video = document.querySelector('.output-player video'); "
@@ -119,13 +187,15 @@ def app_smoke(session, folders, ffmpeg):
         wait_until(lambda: js("return document.querySelector('.output-player video')?.currentTime > 0.15"),
                    f"{output_format} decoded frames")
         js("document.querySelector('.output-player').close();")
-        js("document.querySelector('#clear-files').click();")
-        wait_until(lambda: js("return !document.querySelector('#queue-list tr')"), "queue reset")
-        print(f"{output_format}: encrypted playlist or video, ZIP and WebKit playback passed", flush=True)
+        wait_until(lambda: js("return !window.isOutputPlaybackBusy()"), "playback to release its files")
+        print(f"{output_format} {'ZIP' if zipped else 'direct'}: preview, conversion and WebKit playback passed",
+              flush=True)
 
     js("document.querySelector('#history-nav').click();")
-    wait_until(lambda: js("return (document.querySelector('#history-list')?.textContent || '').includes('.mp4')"),
-               "conversion history")
+    wait_until(lambda: js("return document.querySelectorAll('#history-list .history-row').length") == len(CASES),
+               "the entire mixed batch in conversion history")
+    assert js("return [...document.querySelectorAll('#history-list .history-meta')].some("
+              "entry => entry.textContent.includes('Without ZIP'))")
 
 
 def main(application, ffmpeg):
@@ -136,13 +206,13 @@ def main(application, ffmpeg):
         subprocess.run([ffmpeg, "-nostdin", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=160x90:r=25",
                         "-f", "lavfi", "-i", "sine=frequency=440", "-t", "12", "-c:v", "libx264", "-c:a", "aac",
                         "-pix_fmt", "yuv420p", str(original)], check=True, timeout=30)
-        inputs = {}
-        for output_format in ("hls", "mp4", "webm"):
-            folder = root / output_format
+        inputs = []
+        for index, (output_format, zipped) in enumerate(CASES):
+            folder = root / f"{index}-{output_format}-{'zip' if zipped else 'direct'}"
             folder.mkdir()
             video = folder / "جلسه اول.mp4"
             video.hardlink_to(original)
-            inputs[output_format] = (folder, video)
+            inputs.append((folder, video))
 
         environment = os.environ | {
             "XDG_CONFIG_HOME": str(root / "config"),
