@@ -11,6 +11,9 @@ function enhanceSelects(selects) {
   document.addEventListener("pointerdown", (event) => {
     if (openSelect && !openSelect.root.contains(event.target)) closeOpenSelect();
   });
+  document.addEventListener("scroll", (event) => {
+    if (openSelect && event.target.contains(openSelect.root)) closeOpenSelect();
+  }, { capture: true, passive: true });
   window.addEventListener("resize", closeOpenSelect);
 
   function icon(name) {
@@ -110,19 +113,41 @@ function enhanceSelects(selects) {
       }
       const row = rows[activeIndex];
       trigger.setAttribute("aria-activedescendant", row.id);
-      if (scroll) row.scrollIntoView({ block: "nearest" });
+      if (scroll) {
+        const top = row.offsetTop;
+        const bottom = top + row.offsetHeight;
+        if (top < list.scrollTop) list.scrollTop = top;
+        else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+      }
     }
 
     function open() {
       if (trigger.matches(":disabled")) return;
       closeOpenSelect();
+      trigger.focus({ preventScroll: true });
       openSelect = control;
       list.hidden = false;
       trigger.setAttribute("aria-expanded", "true");
       const bounds = trigger.getBoundingClientRect();
-      const above = bounds.top;
-      const below = window.innerHeight - bounds.bottom;
-      root.classList.toggle("opens-up", below < list.offsetHeight + 12 && above > below);
+      const gap = 6;
+      const viewport = document.documentElement;
+      const top = root.closest("dialog") ? gap : document.querySelector(".window-titlebar").getBoundingClientRect().bottom + gap;
+      const bottom = viewport.clientHeight - gap;
+      const body = root.closest(".dialog-layout .dialog-body")?.getBoundingClientRect();
+      list.style.width = `${bounds.width}px`;
+      const desiredHeight = list.offsetHeight;
+      let above = bounds.top - (body?.top ?? top) - gap;
+      let below = (body?.bottom ?? bottom) - bounds.bottom - gap;
+      if (Math.max(above, below) < Math.min(desiredHeight, 100)) {
+        above = bounds.top - top - gap;
+        below = bottom - bounds.bottom - gap;
+      }
+      const opensUp = below < desiredHeight && above > below;
+      list.style.maxHeight = `${Math.min(desiredHeight, Math.max(0, opensUp ? above : below))}px`;
+      list.style.top = `${opensUp ? bounds.top - gap - list.offsetHeight : bounds.bottom + gap}px`;
+      const width = list.offsetWidth;
+      const left = getComputedStyle(trigger).direction === "rtl" ? bounds.right - width : bounds.left;
+      list.style.left = `${Math.max(gap, Math.min(left, viewport.clientWidth - width - gap))}px`;
       activate(select.selectedIndex, true);
     }
 
@@ -130,7 +155,7 @@ function enhanceSelects(selects) {
       list.hidden = true;
       trigger.setAttribute("aria-expanded", "false");
       trigger.removeAttribute("aria-activedescendant");
-      root.classList.remove("opens-up");
+      list.removeAttribute("style");
       search = "";
       if (openSelect === control) openSelect = null;
     }
@@ -159,6 +184,7 @@ function enhanceSelects(selects) {
         case "Escape":
           if (!expanded) return;
           close();
+          event.stopPropagation();
           break;
         case "Enter":
         case " ":

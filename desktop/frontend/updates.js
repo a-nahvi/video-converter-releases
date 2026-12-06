@@ -1,6 +1,6 @@
 "use strict";
 
-async function initializeUpdates({ invoke, listen, canInstall, finishSaving, onInstalling }) {
+async function initializeUpdates({ invoke, listen, canInstall, onInstalling }) {
   const check = document.getElementById("check-update-now");
   const indicator = document.getElementById("update-indicator");
   const version = document.getElementById("installed-version");
@@ -41,8 +41,6 @@ async function initializeUpdates({ invoke, listen, canInstall, finishSaving, onI
     if (!canInstall()) { queueInstall(); return; }
     requestingInstall = true;
     try {
-      await finishSaving();
-      if (status.phase !== "ready" || !canInstall()) return;
       onInstalling(true);
       await invoke("install_prepared_update");
     } catch (details) {

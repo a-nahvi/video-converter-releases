@@ -26,6 +26,15 @@ use std::{
 };
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent, async_runtime};
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum ThemePreference {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 struct Preferences {
@@ -33,6 +42,7 @@ struct Preferences {
     output_directory: Option<PathBuf>,
     finglish: bool,
     language: Language,
+    theme: ThemePreference,
 }
 
 impl Default for Preferences {
@@ -42,6 +52,7 @@ impl Default for Preferences {
             output_directory: None,
             finglish: true,
             language: Language::default(),
+            theme: ThemePreference::default(),
         }
     }
 }
@@ -960,6 +971,7 @@ mod preferences_tests {
         assert_eq!(preferences.settings.max_width, Some(1024));
         assert!(preferences.settings.encrypt);
         assert_eq!(preferences.language, Language::Fa);
+        assert_eq!(preferences.theme, ThemePreference::System);
     }
 
     #[test]
@@ -991,14 +1003,16 @@ mod preferences_tests {
         assert!(!saved.settings.encrypt);
         assert_eq!(saved.settings.max_width, None);
         assert_eq!(saved.language, Language::Fa);
+        assert_eq!(saved.theme, ThemePreference::System);
     }
 
     #[test]
-    fn language_round_trips_with_saved_preferences() {
+    fn language_and_theme_round_trip_with_saved_preferences() {
         let original = SavedPreferences {
             schema_version: PREFERENCES_SCHEMA,
             preferences: Preferences {
                 language: Language::En,
+                theme: ThemePreference::Dark,
                 ..Preferences::default()
             },
         };
@@ -1006,5 +1020,6 @@ mod preferences_tests {
             decode_preferences(&serde_json::to_vec(&original).unwrap()).unwrap();
         assert!(!migrated);
         assert_eq!(saved.language, Language::En);
+        assert_eq!(saved.theme, ThemePreference::Dark);
     }
 }

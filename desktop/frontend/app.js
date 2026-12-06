@@ -5,6 +5,8 @@ const native = window.__TAURI__;
 const files = new Map();
 const { t } = i18n;
 const selectControls = enhanceSelects(document.querySelectorAll("[data-custom-select]"));
+const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+const settingsTabs = Array.from(ui["settings-tabs"].querySelectorAll('[role="tab"]'));
 const views = ["conversion", "history", "settings", "updates"];
 const formatNames = { hls: "HLS", mp4: "MP4", webm: "WebM" };
 const windowsPaths = /Windows NT/.test(navigator.userAgent);
@@ -16,7 +18,10 @@ let choosing = false;
 let active = null;
 let lastBatch = null;
 let editing = null;
-let saveSequence = Promise.resolve();
+let settingsDestination = null;
+let settingsDirty = false;
+let savingSettings = false;
+let settingsNotice = "";
 let previewRevision = 0;
 let previewTimer;
 let previewPending = false;
@@ -191,14 +196,13 @@ function addRow(item) {
 
 function updateChrome() {
   const { integer, percent: percentFormat } = i18n.formats;
-  const canAdd = loaded && active === null && !inspecting && !choosing && !installingUpdate;
+  const canAdd = loaded && active === null && !inspecting && !choosing && !savingSettings && !installingUpdate;
   const waiting = currentSelection();
   const completed = Array.from(files.values()).filter((item) => item.output);
   const retryOnly = waiting.length > 0 && waiting.every((item) => item.status !== "ready");
   ui["drop-choose"].disabled = !canAdd;
   ui["drop-zone"].setAttribute("aria-disabled", String(!canAdd));
-  ui["settings-controls"].disabled = !loaded || active !== null || installingUpdate;
-  if (ui["settings-controls"].disabled) selectControls.close();
+  updateSettingsActions();
   ui["action-bar"].hidden = currentView !== "conversion" && active === null;
   ui["clear-files"].disabled = files.size === 0 || active !== null || inspecting || installingUpdate;
   ui["start-batch"].disabled = !canAdd || waiting.length === 0 || previewPending;
@@ -244,41 +248,138 @@ function updateChrome() {
   ui["status-caption"].textContent = caption;
 }
 
+function applyTheme() {
+  const theme = preferences?.theme ?? "system";
+  document.documentElement.dataset.theme = theme === "system" ? (systemTheme.matches ? "dark" : "light") : theme;
+}
+
 function renderPreferences() {
-  const { settings, finglish, outputDirectory, language } = preferences;
+  const { settings, finglish, outputDirectory, language, theme } = preferences;
+  applyTheme();
   i18n.setLanguage(language);
   ui.language.value = language === "en" ? "en" : "fa";
+  ui.theme.value = theme;
   ui.format.value = settings.format;
   ui["zip-output"].checked = settings.zip;
   ui.quality.value = settings.quality;
   ui.resolution.value = settings.maxWidth ? `width-${settings.maxWidth}` : settings.maxHeight ?? "";
   ui["segment-seconds"].value = settings.segmentSeconds;
-  ui["segment-minus"].disabled = settings.segmentSeconds <= 2;
-  ui["segment-plus"].disabled = settings.segmentSeconds >= 30;
   ui.encrypt.checked = settings.encrypt;
   ui.finglish.checked = finglish;
-  ui["format-help"].textContent = t(`format_${settings.format}`);
+  settingsDestination = outputDirectory;
   ui["row-format"].options[0].textContent = t("useDefaultValue", { value: formatNames[settings.format] });
   ui["row-zip"].options[0].textContent = t("useDefaultValue", { value: packagingLabel(settings.zip) });
   selectControls.sync();
-
-  const destination = ui["destination-path"];
-  destination.textContent = outputDirectory || t("besideInputs");
-  destination.title = outputDirectory || "";
-  ui["reset-destination"].hidden = !outputDirectory;
-  const help = ui["destination-help"];
-  const folder = settings.format === "hls" ? "output_hls" : "output_video";
-  help.textContent = outputDirectory ? t("customDestination") : t("defaultDestination", { folder });
+  renderSettingsDetails();
 }
 
-function changePreferences(change, affectsOutput = false) {
-  change(preferences);
-  renderPreferences();
-  const snapshot = structuredClone(preferences);
-  saveSequence = saveSequence.then(() => invoke("save_preferences", { preferences: snapshot })).catch((error) => {
+function renderSettingsDetails() {
+  const format = ui.format.value;
+  ui["format-help"].textContent = t(`format_${format}`);
+  const segment = ui["segment-seconds"];
+  ui["segment-minus"].disabled = segment.valueAsNumber <= Number(segment.min);
+  ui["segment-plus"].disabled = segment.valueAsNumber >= Number(segment.max);
+  if (segment.validity.valid) {
+    segment.removeAttribute("aria-invalid");
+    ui["segment-error"].hidden = true;
+  }
+  const destination = ui["destination-path"];
+  destination.textContent = settingsDestination || t("besideInputs");
+  destination.title = settingsDestination || "";
+  ui["reset-destination"].hidden = !settingsDestination;
+  const folder = format === "hls" ? "output_hls" : "output_video";
+  ui["destination-help"].textContent = settingsDestination ? t("customDestination") : t("defaultDestination", { folder });
+}
+
+function readSettingsForm() {
+  const resolution = ui.resolution.value;
+  const maxWidth = resolution === "width-1024" ? 1024 : null;
+  return {
+    ...preferences,
+    language: ui.language.value,
+    theme: ui.theme.value,
+    outputDirectory: settingsDestination,
+    finglish: ui.finglish.checked,
+    settings: {
+      ...preferences.settings,
+      format: ui.format.value,
+      quality: ui.quality.value,
+      zip: ui["zip-output"].checked,
+      maxWidth,
+      maxHeight: maxWidth ? null : Number(resolution) || null,
+      segmentSeconds: ui["segment-seconds"].valueAsNumber,
+      encrypt: ui.encrypt.checked,
+    },
+  };
+}
+
+function outputSettingsChanged(draft) {
+  return draft.outputDirectory !== preferences.outputDirectory || draft.finglish !== preferences.finglish
+    || Object.entries(draft.settings).some(([key, value]) => value !== preferences.settings[key]);
+}
+
+function updateSettingsActions() {
+  const disabled = !loaded || active !== null || savingSettings || installingUpdate;
+  ui["settings-controls"].disabled = disabled;
+  if (disabled) selectControls.close();
+  ui["save-settings"].disabled = disabled || choosing || !settingsDirty;
+  const status = ui["settings-status"];
+  const key = savingSettings ? "savingSettings" : settingsNotice || (settingsDirty ? "unsavedSettings" : "");
+  const message = key ? t(key) : "";
+  if (status.textContent !== message) status.textContent = message;
+  status.dataset.state = settingsNotice;
+}
+
+function settingsChanged() {
+  const draft = readSettingsForm();
+  settingsDirty = draft.language !== preferences.language || draft.theme !== preferences.theme || outputSettingsChanged(draft);
+  settingsNotice = "";
+  renderSettingsDetails();
+  updateSettingsActions();
+}
+
+function showSettingsTab(selected) {
+  selectControls.close();
+  for (const tab of settingsTabs) {
+    const active = tab === selected;
+    tab.setAttribute("aria-selected", String(active));
+    tab.tabIndex = active ? 0 : -1;
+    ui[tab.getAttribute("aria-controls")].hidden = !active;
+  }
+}
+
+async function saveSettings(event) {
+  event.preventDefault();
+  if (ui["save-settings"].disabled) return;
+  const segment = ui["segment-seconds"];
+  if (!segment.validity.valid) {
+    showSettingsTab(ui["settings-advanced-tab"]);
+    ui["hls-settings"].open = true;
+    ui["segment-error"].hidden = false;
+    segment.setAttribute("aria-invalid", "true");
+    segment.focus();
+    return;
+  }
+  const snapshot = readSettingsForm();
+  const affectsOutput = outputSettingsChanged(snapshot);
+  savingSettings = true;
+  settingsNotice = "";
+  dismissAlert();
+  updateChrome();
+  try {
+    await invoke("save_preferences", { preferences: snapshot });
+    preferences = snapshot;
+    settingsDirty = false;
+    settingsNotice = "settingsSaved";
+    renderPreferences();
+    if (affectsOutput) schedulePreview();
+  } catch (error) {
+    settingsNotice = "savePreferencesError";
     showError(t("savePreferencesError"), error);
-  });
-  if (affectsOutput) schedulePreview();
+  } finally {
+    savingSettings = false;
+    updateChrome();
+  }
 }
 
 function schedulePreview() {
@@ -315,7 +416,7 @@ function schedulePreview() {
 }
 
 async function addFiles(paths) {
-  if (!loaded || active || inspecting || installingUpdate || !paths?.length) return;
+  if (!loaded || active || inspecting || savingSettings || installingUpdate || !paths?.length) return;
   const existing = new Set(Array.from(files.keys(), pathKey));
   const unique = [];
   for (const path of paths) {
@@ -330,7 +431,6 @@ async function addFiles(paths) {
   dismissAlert();
   updateChrome();
   try {
-    await saveSequence;
     const { items, errors } = await invoke("inspect_files", { paths: unique });
     if (items.length) lastBatch = null;
     for (const metadata of items) {
@@ -353,11 +453,10 @@ async function addFiles(paths) {
 }
 
 async function chooseFiles() {
-  if (choosing || inspecting || active || installingUpdate) return;
+  if (choosing || inspecting || active || savingSettings || installingUpdate) return;
   choosing = true;
   updateChrome();
   try {
-    await saveSequence;
     await addFiles(await invoke("choose_files"));
   } catch (error) {
     showError(t("fileDialogError"), error);
@@ -368,13 +467,15 @@ async function chooseFiles() {
 }
 
 async function chooseDestination() {
-  if (choosing || active || installingUpdate) return;
+  if (!loaded || choosing || active || savingSettings || installingUpdate) return;
   choosing = true;
   updateChrome();
   try {
-    await saveSequence;
     const outputDirectory = await invoke("choose_output_directory");
-    if (outputDirectory) changePreferences((value) => { value.outputDirectory = outputDirectory; }, true);
+    if (outputDirectory) {
+      settingsDestination = outputDirectory;
+      settingsChanged();
+    }
   } catch (error) {
     showError(t("folderDialogError"), error);
   } finally {
@@ -386,6 +487,7 @@ async function chooseDestination() {
 function editOutput(item) {
   editing = item;
   ui["rename-original"].textContent = item.name;
+  ui["rename-original"].title = item.name;
   ui["rename-input"].value = item.stem || "";
   ui["row-format"].value = item.format || "";
   ui["row-zip"].value = item.zip === null ? "" : item.zip ? "zip" : "direct";
@@ -399,6 +501,8 @@ function editOutput(item) {
     ui["rename-input"].placeholder = item.name.replace(/\.[^.]*$/, "");
   }
   ui["rename-dialog"].showModal();
+  ui["rename-body"].scrollTop = 0;
+  ui["rename-input"].focus({ preventScroll: true });
 }
 
 function applyOutput() {
@@ -572,7 +676,7 @@ function setSidebarCollapsed(collapsed) {
 }
 
 async function startBatch() {
-  if (active || choosing || inspecting || previewPending || installingUpdate) return;
+  if (active || choosing || inspecting || previewPending || savingSettings || installingUpdate) return;
   const items = currentSelection();
   if (!items.length) return;
   dismissAlert();
@@ -647,7 +751,7 @@ function batchFinished() {
 }
 
 function handleDrop({ payload }) {
-  const available = currentView === "conversion" && loaded && !active && !inspecting && !choosing && !installingUpdate;
+  const available = currentView === "conversion" && loaded && !active && !inspecting && !choosing && !savingSettings && !installingUpdate;
   ui["drop-zone"].classList.toggle("drag-active", available && (payload.type === "enter" || payload.type === "over"));
   if (available && payload.type === "drop") void addFiles(payload.paths);
 }
@@ -661,7 +765,7 @@ function attachControls() {
     setSidebarCollapsed(collapsed);
     localStorage.setItem("sidebar-collapsed", String(collapsed));
   });
-  ui.language.addEventListener("change", () => changePreferences((value) => { value.language = ui.language.value; }));
+  systemTheme.addEventListener("change", applyTheme);
   document.addEventListener("language-changed", () => {
     setSidebarCollapsed(ui["app-sidebar"].classList.contains("is-collapsed"));
     for (const item of files.values()) updateRow(item);
@@ -679,32 +783,38 @@ function attachControls() {
   });
   ui["dismiss-alert"].addEventListener("click", dismissAlert);
   ui["drop-choose"].addEventListener("click", chooseFiles);
+  for (const tab of settingsTabs) tab.addEventListener("click", () => showSettingsTab(tab));
+  ui["settings-tabs"].addEventListener("keydown", (event) => {
+    const current = settingsTabs.indexOf(event.target);
+    if (current === -1) return;
+    let next;
+    switch (event.key) {
+      case "ArrowLeft":
+      case "ArrowRight": next = 1 - current; break;
+      case "Home": next = 0; break;
+      case "End": next = settingsTabs.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    showSettingsTab(settingsTabs[next]);
+    settingsTabs[next].focus();
+  });
+  ui["settings-form"].addEventListener("submit", saveSettings);
+  ui["settings-controls"].addEventListener("change", settingsChanged);
+  ui["segment-seconds"].addEventListener("input", settingsChanged);
   ui["choose-destination"].addEventListener("click", chooseDestination);
-  ui["reset-destination"].addEventListener("click", () => changePreferences((value) => { value.outputDirectory = null; }, true));
-  ui.finglish.addEventListener("change", ({ target }) => changePreferences((value) => { value.finglish = target.checked; }, true));
-  const settingControls = {
-    format: ["format", (node) => node.value],
-    "zip-output": ["zip", (node) => node.checked],
-    quality: ["quality", (node) => node.value],
-    "segment-seconds": ["segmentSeconds", (node) => node.checkValidity() && node.value ? node.valueAsNumber : preferences.settings.segmentSeconds],
-    encrypt: ["encrypt", (node) => node.checked],
-  };
-  for (const [control, [key, read]] of Object.entries(settingControls)) {
-    ui[control].addEventListener("change", ({ target }) => {
-      changePreferences(({ settings }) => { settings[key] = read(target); }, ["format", "zip", "quality"].includes(key));
-    });
-  }
-  ui.resolution.addEventListener("change", ({ target }) => {
-    changePreferences(({ settings }) => {
-      settings.maxWidth = target.value === "width-1024" ? 1024 : null;
-      settings.maxHeight = settings.maxWidth ? null : Number(target.value) || null;
-    }, true);
+  ui["reset-destination"].addEventListener("click", () => {
+    settingsDestination = null;
+    settingsChanged();
+    ui["choose-destination"].focus({ preventScroll: true });
   });
   for (const [id, direction] of [["segment-minus", -1], ["segment-plus", 1]]) {
     ui[id].addEventListener("click", () => {
       const input = ui["segment-seconds"];
-      input.value = Math.max(Number(input.min), Math.min(Number(input.max), preferences.settings.segmentSeconds + direction));
-      input.dispatchEvent(new Event("change", { bubbles: true }));
+      const current = input.valueAsNumber;
+      const seconds = Number.isFinite(current) ? current : preferences.settings.segmentSeconds;
+      input.value = Math.max(Number(input.min), Math.min(Number(input.max), Math.round(seconds) + direction));
+      settingsChanged();
     });
   }
   ui["clear-files"].addEventListener("click", () => {
@@ -736,6 +846,7 @@ function attachControls() {
 }
 
 async function initialize() {
+  applyTheme();
   const localIcon = new Image();
   localIcon.addEventListener("load", () => document.documentElement.classList.remove("text-actions"), { once: true });
   localIcon.src = "vendor/iconly/video.png";
@@ -755,9 +866,8 @@ async function initialize() {
     void initializeUpdates({
       invoke,
       listen: native.event.listen,
-      canInstall: () => !active && !inspecting && !choosing && !editing && !deletingHistory
+      canInstall: () => !active && !inspecting && !choosing && !editing && !deletingHistory && !savingSettings && !settingsDirty
         && !ui["history-delete-dialog"].open && !currentSelection().length && !window.isOutputPlaybackBusy(),
-      finishSaving: () => saveSequence,
       onInstalling: (value) => { installingUpdate = value; updateChrome(); },
     });
   } catch (error) {

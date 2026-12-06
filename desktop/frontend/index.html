@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="light dark">
   <title data-i18n="appName">مبدل ویدیو</title>
   <link rel="icon" type="image/png" href="vendor/app-icon.png">
   <link rel="stylesheet" href="vendor/bootstrap.rtl.min.css">
@@ -63,33 +63,46 @@
 
       <section id="settings-view" class="settings-view" aria-labelledby="settings-heading" hidden>
         <div class="page-heading">
-          <div><h1 id="settings-heading" data-i18n="settings">تنظیمات</h1><p data-i18n="settingsDescription">زبان برنامه و گزینه‌های خروجی را تنظیم کنید.</p></div>
+          <div><h1 id="settings-heading" data-i18n="settings">تنظیمات</h1><p data-i18n="settingsDescription">ظاهر برنامه و پیش‌فرض‌های تبدیل را تنظیم کنید.</p></div>
         </div>
-        <section class="settings-panel" aria-labelledby="settings-title">
-          <div class="panel-heading">
-            <span class="section-icon icon icon-tune" aria-hidden="true"></span>
-            <h2 id="settings-title" data-i18n="preferences">ترجیحات برنامه</h2>
+        <form class="settings-panel" id="settings-form" aria-labelledby="settings-heading" novalidate>
+          <div class="settings-tabs" id="settings-tabs" role="tablist" aria-label="بخش‌های تنظیمات" data-i18n-label="settingsSections">
+            <button type="button" class="settings-tab" id="settings-basic-tab" role="tab" aria-selected="true" aria-controls="settings-basic">
+              <span class="icon icon-tune" aria-hidden="true"></span><span data-i18n="basicSettings">پایه</span>
+            </button>
+            <button type="button" class="settings-tab" id="settings-advanced-tab" role="tab" aria-selected="false" aria-controls="settings-advanced" tabindex="-1">
+              <span class="icon icon-settings" aria-hidden="true"></span><span data-i18n="advancedSettings">پیشرفته</span>
+            </button>
           </div>
           <fieldset id="settings-controls" disabled>
-            <div class="settings-group language-group">
-              <div>
-                <label class="form-label" for="language" data-i18n="language">زبان برنامه</label>
-                <p class="option-help" id="language-help" data-i18n="languageHelp">جهت چیدمان با زبان انتخابی عوض می‌شود.</p>
+            <div id="settings-basic" role="tabpanel" aria-labelledby="settings-basic-tab">
+              <div class="settings-group">
+                <div class="preference-row">
+                  <label class="form-label" for="language" data-i18n="language">زبان برنامه</label>
+                  <select class="form-select" id="language" data-custom-select>
+                    <option value="fa" lang="fa" dir="rtl">فارسی</option>
+                    <option value="en" lang="en" dir="ltr">English</option>
+                  </select>
+                </div>
+                <div class="preference-row">
+                  <label class="form-label" for="theme" data-i18n="theme">ظاهر برنامه</label>
+                  <select class="form-select" id="theme" data-custom-select>
+                    <option value="system" data-i18n="themeSystem">مطابق سیستم</option>
+                    <option value="light" data-i18n="themeLight">روشن</option>
+                    <option value="dark" data-i18n="themeDark">تاریک</option>
+                  </select>
+                </div>
               </div>
-              <select class="form-select" id="language" aria-describedby="language-help" data-custom-select>
-                <option value="fa" lang="fa" dir="rtl">فارسی</option>
-                <option value="en" lang="en" dir="ltr">English</option>
-              </select>
-            </div>
-            <div class="settings-group">
-              <label class="form-label" for="format" data-i18n="format">قالب فایل</label>
-              <select class="form-select" id="format" aria-describedby="format-help" data-custom-select data-icon="film">
-                <option value="hls" data-note="پخش آنلاین چندبخشی" data-i18n-note="hlsNote">HLS</option>
-                <option value="mp4" data-note="سازگار با بیشتر دستگاه‌ها" data-i18n-note="mp4Note">MP4</option>
-                <option value="webm" data-note="مناسب انتشار در وب" data-i18n-note="webmNote">WebM</option>
-              </select>
-              <p class="option-help" id="format-help" data-i18n="format_hls">فهرست پخش و قطعه‌های HLS</p>
-              <div class="quality-group">
+              <div class="settings-group settings-columns">
+                <div>
+                  <label class="form-label" for="format" data-i18n="format">قالب فایل</label>
+                  <select class="form-select" id="format" aria-describedby="format-help" data-custom-select data-icon="film">
+                    <option value="hls" data-note="پخش آنلاین چندبخشی" data-i18n-note="hlsNote">HLS</option>
+                    <option value="mp4" data-note="سازگار با بیشتر دستگاه‌ها" data-i18n-note="mp4Note">MP4</option>
+                    <option value="webm" data-note="مناسب انتشار در وب" data-i18n-note="webmNote">WebM</option>
+                  </select>
+                  <p class="option-help" id="format-help" data-i18n="format_hls">فهرست پخش و قطعه‌های HLS</p>
+                </div>
                 <div>
                   <label class="form-label" for="quality" data-i18n="quality">کیفیت</label>
                   <select class="form-select" id="quality" data-custom-select>
@@ -98,68 +111,74 @@
                     <option value="compact" data-i18n="quality_compact">کم‌حجم</option>
                   </select>
                 </div>
-                <div>
-                  <label class="form-label" for="resolution" data-i18n="maxResolution">حداکثر وضوح</label>
-                  <select class="form-select" id="resolution" data-custom-select>
-                    <option value="width-1024" data-note="با حفظ نسبت تصویر" data-i18n-note="aspectRatio" selected data-i18n="width1024">عرض ۱۰۲۴ پیکسل</option>
-                    <option value="" data-i18n="originalResolution">وضوح اصلی</option>
-                    <option value="1080">1080p</option>
-                    <option value="720">720p</option>
-                    <option value="480">480p</option>
-                  </select>
+              </div>
+              <div class="settings-group">
+                <p class="form-label" id="location-label" data-i18n="outputLocation">محل ذخیره</p>
+                <div class="path-option motion-trigger" aria-labelledby="location-label">
+                  <span class="motion-icon motion-folder" aria-hidden="true"><span class="icon icon-folder"></span></span>
+                  <span class="path-text" id="destination-path" dir="auto" data-i18n="besideInputs">کنار فایل‌های ورودی</span>
+                  <button type="button" class="btn icon-only" id="choose-destination" aria-label="انتخاب پوشهٔ خروجی" data-i18n-label="chooseOutputFolder" title="انتخاب پوشهٔ خروجی" data-i18n-title="chooseOutputFolder"><span class="icon icon-edit" aria-hidden="true"></span></button>
+                </div>
+                <div class="location-help">
+                  <p class="option-help" id="destination-help"></p>
+                  <button type="button" class="btn icon-only" id="reset-destination" aria-label="بازنشانی محل ذخیره" data-i18n-label="resetOutputFolder" title="بازنشانی محل ذخیره" data-i18n-title="resetOutputFolder" hidden><span class="icon icon-refresh" aria-hidden="true"></span></button>
+                </div>
+                <div class="form-check form-switch switch-line">
+                  <input class="form-check-input" id="zip-output" type="checkbox" role="switch" checked>
+                  <label class="form-check-label" for="zip-output" data-i18n="zipDefault">خروجی پیش‌فرض در ZIP</label>
                 </div>
               </div>
-              <div class="form-check form-switch switch-line">
-                <input class="form-check-input" id="zip-output" type="checkbox" role="switch" checked>
-                <label class="form-check-label" for="zip-output" data-i18n="zipDefault">خروجی پیش‌فرض در ZIP</label>
-              </div>
             </div>
-
-            <div class="settings-group">
-              <p class="form-label" id="location-label" data-i18n="outputLocation">محل ذخیره</p>
-              <div class="path-option motion-trigger" aria-labelledby="location-label">
-                <span class="motion-icon motion-folder" aria-hidden="true"><span class="icon icon-folder"></span></span>
-                <span class="path-text" id="destination-path" dir="auto" data-i18n="besideInputs">کنار فایل‌های ورودی</span>
-                <button type="button" class="btn icon-only" id="choose-destination" aria-label="انتخاب پوشهٔ خروجی" data-i18n-label="chooseOutputFolder" title="انتخاب پوشهٔ خروجی" data-i18n-title="chooseOutputFolder"><span class="icon icon-edit" aria-hidden="true"></span></button>
+            <div id="settings-advanced" role="tabpanel" aria-labelledby="settings-advanced-tab" hidden>
+              <div class="settings-group preference-row">
+                <label class="form-label" for="resolution" data-i18n="maxResolution">حداکثر وضوح</label>
+                <select class="form-select" id="resolution" data-custom-select>
+                  <option value="width-1024" data-note="با حفظ نسبت تصویر" data-i18n-note="aspectRatio" selected data-i18n="width1024">عرض ۱۰۲۴ پیکسل</option>
+                  <option value="" data-i18n="originalResolution">وضوح اصلی</option>
+                  <option value="1080">1080p</option>
+                  <option value="720">720p</option>
+                  <option value="480">480p</option>
+                </select>
               </div>
-              <div class="location-help">
-                <p class="option-help" id="destination-help"></p>
-                <button type="button" class="btn icon-only" id="reset-destination" aria-label="بازنشانی محل ذخیره" data-i18n-label="resetOutputFolder" title="بازنشانی محل ذخیره" data-i18n-title="resetOutputFolder" hidden><span class="icon icon-refresh" aria-hidden="true"></span></button>
+              <div class="settings-group">
+                <div class="form-check form-switch switch-line">
+                  <input class="form-check-input" id="finglish" type="checkbox" role="switch" aria-describedby="finglish-help" checked>
+                  <label class="form-check-label" for="finglish" data-i18n="finglish">نام خروجی به فینگلیش</label>
+                </div>
+                <p class="option-help name-example" id="finglish-help"><span data-i18n="example">مثال</span> <bdi lang="fa" dir="rtl">جلسه اول</bdi><span class="icon icon-arrow-left" aria-hidden="true"></span><bdi>session-aval</bdi></p>
               </div>
-            </div>
-
-            <div class="settings-group finglish-group">
-              <div class="form-check form-switch switch-line">
-                <input class="form-check-input" id="finglish" type="checkbox" role="switch" aria-describedby="finglish-help" checked>
-                <label class="form-check-label" for="finglish" data-i18n="finglish">نام خروجی به فینگلیش</label>
-              </div>
-              <p class="option-help name-example" id="finglish-help"><span data-i18n="example">مثال</span> <bdi lang="fa" dir="rtl">جلسه اول</bdi><span class="icon icon-arrow-left" aria-hidden="true"></span><bdi>session-aval</bdi></p>
-            </div>
-
-            <details class="disclosure advanced-settings" id="hls-settings">
-              <summary class="disclosure-trigger">
-                <span class="icon icon-settings disclosure-leading" aria-hidden="true"></span>
-                <span data-i18n="hlsSettings">تنظیمات HLS</span>
-                <span class="icon icon-chevron disclosure-arrow" aria-hidden="true"></span>
-              </summary>
-              <div class="disclosure-body"><div class="advanced-fields">
-                  <div class="segment-line">
-                    <label class="form-label" for="segment-seconds" data-i18n="segmentLength">مدت هر بخش (ثانیه)</label>
-                    <div class="segment-stepper" dir="ltr">
-                      <button type="button" id="segment-minus" class="stepper-button" aria-label="کاهش مدت قطعه" data-i18n-label="decreaseSegment"><span class="icon icon-minus" aria-hidden="true"></span></button>
-                      <input class="form-control segment-input" type="number" id="segment-seconds" min="2" max="30" step="1" value="10" inputmode="numeric">
-                      <button type="button" id="segment-plus" class="stepper-button" aria-label="افزایش مدت قطعه" data-i18n-label="increaseSegment"><span class="icon icon-add" aria-hidden="true"></span></button>
+              <details class="disclosure advanced-settings" id="hls-settings">
+                <summary class="disclosure-trigger">
+                  <span class="icon icon-settings disclosure-leading" aria-hidden="true"></span>
+                  <span data-i18n="hlsSettings">تنظیمات HLS</span>
+                  <span class="icon icon-chevron disclosure-arrow" aria-hidden="true"></span>
+                </summary>
+                <div class="disclosure-body"><div class="advanced-fields">
+                    <div class="segment-line">
+                      <label class="form-label" for="segment-seconds" data-i18n="segmentLength">مدت هر بخش (ثانیه)</label>
+                      <div class="segment-stepper" dir="ltr">
+                        <button type="button" id="segment-minus" class="stepper-button" aria-label="کاهش مدت قطعه" data-i18n-label="decreaseSegment"><span class="icon icon-minus" aria-hidden="true"></span></button>
+                        <input class="form-control segment-input" type="number" id="segment-seconds" min="2" max="30" step="1" value="10" inputmode="numeric" required aria-describedby="segment-error">
+                        <button type="button" id="segment-plus" class="stepper-button" aria-label="افزایش مدت قطعه" data-i18n-label="increaseSegment"><span class="icon icon-add" aria-hidden="true"></span></button>
+                      </div>
                     </div>
-                  </div>
-                  <div class="form-check form-switch switch-line">
-                    <input class="form-check-input" id="encrypt" type="checkbox" role="switch" aria-describedby="encrypt-help" checked>
-                    <label class="form-check-label" for="encrypt" data-i18n="encrypt">رمزگذاری AES-128</label>
-                  </div>
-                  <p class="option-help" id="encrypt-help" data-i18n="encryptHelp">کلید هم‌نام خروجی با پسوند .key کنار playlist.m3u8 ذخیره می‌شود.</p>
-              </div></div>
-            </details>
+                    <p class="option-help field-error" id="segment-error" data-i18n="segmentLengthError" role="alert" hidden>مدت هر بخش باید عددی صحیح بین ۲ تا ۳۰ ثانیه باشد.</p>
+                    <div class="form-check form-switch switch-line">
+                      <input class="form-check-input" id="encrypt" type="checkbox" role="switch" aria-describedby="encrypt-help" checked>
+                      <label class="form-check-label" for="encrypt" data-i18n="encrypt">رمزگذاری AES-128</label>
+                    </div>
+                    <p class="option-help" id="encrypt-help" data-i18n="encryptHelp">کلید هم‌نام خروجی با پسوند .key کنار playlist.m3u8 ذخیره می‌شود.</p>
+                </div></div>
+              </details>
+            </div>
           </fieldset>
-        </section>
+          <div class="settings-actions">
+            <p id="settings-status" role="status"></p>
+            <button type="submit" class="btn btn-primary-studio settings-save" id="save-settings" disabled>
+              <span class="icon icon-check" aria-hidden="true"></span><span data-i18n="saveSettings">ذخیرهٔ تنظیمات</span>
+            </button>
+          </div>
+        </form>
       </section>
 
       <section id="conversion-view" aria-labelledby="conversion-title">
@@ -273,17 +292,19 @@
   </div>
 
   <dialog class="rename-dialog" id="rename-dialog" aria-labelledby="rename-title">
-    <form id="rename-form" method="dialog">
+    <form class="dialog-layout" id="rename-form" method="dialog">
       <div class="panel-heading dialog-heading">
-        <h2 id="rename-title" data-i18n="editOutputOptions">تنظیم خروجی این ویدیو</h2>
+        <div class="dialog-title">
+          <h2 id="rename-title" data-i18n="editOutputOptions">تنظیم خروجی این ویدیو</h2>
+          <p class="dialog-source"><span data-i18n="originalFile">فایل اصلی</span> <bdi id="rename-original"></bdi></p>
+        </div>
         <button type="button" class="btn icon-only" id="close-rename" aria-label="بستن پنجره" data-i18n-label="closeWindow">
           <span class="icon icon-cross" aria-hidden="true"></span>
         </button>
       </div>
-      <div class="dialog-body">
-        <p class="option-help"><span data-i18n="originalFile">فایل اصلی</span> <bdi id="rename-original"></bdi></p>
+      <div class="dialog-body" id="rename-body">
         <label class="form-label" for="rename-input" data-i18n="newName">نام جدید</label>
-        <input class="form-control" id="rename-input" type="text" maxlength="180" aria-describedby="rename-help" dir="auto" autocomplete="off" autofocus>
+        <input class="form-control" id="rename-input" type="text" maxlength="180" aria-describedby="rename-help" dir="auto" autocomplete="off">
         <p class="option-help" id="rename-help" data-i18n="renameHelp">نام را بدون پسوند وارد کنید. کادر خالی، نام خودکار را برمی‌گرداند.</p>
         <div class="row-output-options">
           <div>
@@ -313,7 +334,7 @@
   </dialog>
 
   <dialog class="rename-dialog" id="history-delete-dialog" aria-labelledby="history-delete-title">
-    <form method="dialog">
+    <form class="dialog-layout" method="dialog">
       <div class="panel-heading dialog-heading"><h2 id="history-delete-title"></h2></div>
       <div class="dialog-body"><p class="option-help" data-i18n="historyDeleteNote">فقط رکوردهای تاریخچه پاک می‌شوند. فایل‌های خروجی در پوشهٔ ذخیره باقی می‌مانند.</p></div>
       <div class="dialog-actions">

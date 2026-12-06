@@ -118,10 +118,20 @@ def app_smoke(session, folders, ffmpeg):
         check_branding(session, js)
 
     js("document.querySelector('#settings-nav').click();")
-    js("const language = document.querySelector('#language'); language.value = 'en'; "
-       "language.dispatchEvent(new Event('change', {bubbles:true}));")
-    wait_until(lambda: js("return document.documentElement.dir === 'ltr' && document.documentElement.lang === 'en'"),
-               "English left-to-right layout")
+    assert js("return preferences.theme === 'system' && document.querySelector('#save-settings').disabled")
+    js("document.querySelector('#settings-advanced-tab').click();")
+    assert js("return document.querySelector('#settings-basic').hidden "
+              "&& !document.querySelector('#settings-advanced').hidden")
+    js("document.querySelector('#settings-basic-tab').click(); "
+       "document.querySelector('#language-trigger').click(); document.querySelector('#language-options-1').click(); "
+       "document.querySelector('#theme-trigger').click(); document.querySelector('#theme-options-2').click();")
+    assert js("return document.documentElement.lang === 'fa' && preferences.theme === 'system' "
+              "&& !document.querySelector('#save-settings').disabled")
+    js("document.querySelector('#save-settings').click();")
+    wait_until(lambda: js("return document.documentElement.dir === 'ltr' && document.documentElement.lang === 'en' "
+                          "&& document.documentElement.dataset.theme === 'dark' && !savingSettings"),
+               "saved appearance and English left-to-right layout")
+    print("Basic and Advanced settings, explicit save and dark appearance passed", flush=True)
     js("document.querySelector('#conversion-nav').click();")
     js("if (window.Hls) { const trigger = Hls.prototype.trigger; "
        "Hls.prototype.trigger = function(event, data) { "
@@ -137,10 +147,14 @@ def app_smoke(session, folders, ffmpeg):
         js("document.querySelectorAll('#queue-list .row-output-button')[arguments[0]].click();", index)
         assert js("return document.querySelector('#rename-dialog').open")
         for field, selected in (("row-format", output_format), ("row-zip", "zip" if zipped else "direct")):
-            js("const id = arguments[0]; const select = document.getElementById(id); "
-               "const index = [...select.options].findIndex(option => option.value === arguments[1]); "
-               "document.getElementById(id + '-trigger').click(); "
-               "document.getElementById(id + '-options').children[index].click();", field, selected)
+            assert js("const id = arguments[0]; const select = document.getElementById(id); "
+                      "const index = [...select.options].findIndex(option => option.value === arguments[1]); "
+                      "const dialog = document.querySelector('#rename-dialog'); "
+                      "const header = dialog.querySelector('.dialog-heading'); "
+                      "const start = header.getBoundingClientRect().top; "
+                      "document.getElementById(id + '-trigger').click(); "
+                      "document.getElementById(id + '-options').children[index].click(); "
+                      "return header.getBoundingClientRect().top === start && dialog.scrollTop === 0;", field, selected)
         js("document.querySelector('#rename-form button[type=submit]').click();")
         wait_until(lambda: js("return editing === null"), "row output options to save")
 
@@ -231,6 +245,10 @@ def main(application, ffmpeg):
                 })
                 session = "/session/" + info["sessionId"]
                 app_smoke(session, inputs, ffmpeg)
+                preferences = json.loads((root / "config/ir.ahmad.videoconverter/preferences.json").read_text(
+                    encoding="utf-8"
+                ))
+                assert preferences["language"] == "en" and preferences["theme"] == "dark"
             except Exception:
                 print(log.read_text(errors="replace"), file=sys.stderr)
                 raise
