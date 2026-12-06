@@ -43,6 +43,7 @@ struct Preferences {
     finglish: bool,
     language: Language,
     theme: ThemePreference,
+    auto_check_updates: bool,
 }
 
 impl Default for Preferences {
@@ -53,6 +54,7 @@ impl Default for Preferences {
             finglish: true,
             language: Language::default(),
             theme: ThemePreference::default(),
+            auto_check_updates: true,
         }
     }
 }
@@ -951,6 +953,7 @@ fn main() {
             release_player,
             updates::get_update_status,
             updates::check_for_updates,
+            updates::download_update,
             updates::install_prepared_update,
             updates::open_update_download,
         ])
@@ -972,6 +975,7 @@ mod preferences_tests {
         assert!(preferences.settings.encrypt);
         assert_eq!(preferences.language, Language::Fa);
         assert_eq!(preferences.theme, ThemePreference::System);
+        assert!(preferences.auto_check_updates);
     }
 
     #[test]
@@ -1004,15 +1008,17 @@ mod preferences_tests {
         assert_eq!(saved.settings.max_width, None);
         assert_eq!(saved.language, Language::Fa);
         assert_eq!(saved.theme, ThemePreference::System);
+        assert!(saved.auto_check_updates);
     }
 
     #[test]
-    fn language_and_theme_round_trip_with_saved_preferences() {
+    fn app_preferences_round_trip() {
         let original = SavedPreferences {
             schema_version: PREFERENCES_SCHEMA,
             preferences: Preferences {
                 language: Language::En,
                 theme: ThemePreference::Dark,
+                auto_check_updates: false,
                 ..Preferences::default()
             },
         };
@@ -1021,5 +1027,6 @@ mod preferences_tests {
         assert!(!migrated);
         assert_eq!(saved.language, Language::En);
         assert_eq!(saved.theme, ThemePreference::Dark);
+        assert!(!saved.auto_check_updates);
     }
 }

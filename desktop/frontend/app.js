@@ -19,9 +19,12 @@ let active = null;
 let lastBatch = null;
 let editing = null;
 let settingsDestination = null;
-let settingsDirty = false;
+let segmentSeconds = 10;
+let pendingPreferences = null;
 let savingSettings = false;
 let settingsNotice = "";
+let settingsNoticeTimer;
+let updateControls;
 let previewRevision = 0;
 let previewTimer;
 let previewPending = false;
@@ -207,8 +210,7 @@ function updateChrome() {
   ui["clear-files"].disabled = files.size === 0 || active !== null || inspecting || installingUpdate;
   ui["start-batch"].disabled = !canAdd || waiting.length === 0 || previewPending;
   const startLabel = t(retryOnly ? "retry" : "startConversion");
-  ui["start-batch"].setAttribute("aria-label", startLabel);
-  ui["start-batch"].title = startLabel;
+  ui["start-batch-label"].textContent = startLabel;
   ui["start-batch"].firstElementChild.className = `icon icon-${retryOnly ? "refresh" : "play"}`;
   ui["open-output"].hidden = completed.length === 0;
   ui["cancel-batch"].hidden = active === null;
@@ -218,6 +220,7 @@ function updateChrome() {
   ui["cancel-batch"].title = stopLabel;
   ui["file-count"].textContent = integer.format(files.size);
   ui["empty-queue"].hidden = files.size > 0;
+  ui["queue-columns"].hidden = files.size === 0;
   ui["queue-scroll"].hidden = files.size === 0;
   ui["batch-indicator"].classList.toggle("is-busy", active !== null || inspecting);
 
@@ -254,23 +257,32 @@ function applyTheme() {
 }
 
 function renderPreferences() {
-  const { settings, finglish, outputDirectory, language, theme } = preferences;
-  applyTheme();
-  i18n.setLanguage(language);
-  ui.language.value = language === "en" ? "en" : "fa";
+  const { settings, finglish, outputDirectory, language, theme, autoCheckUpdates } = preferences;
+  ui.language.value = language;
   ui.theme.value = theme;
   ui.format.value = settings.format;
   ui["zip-output"].checked = settings.zip;
   ui.quality.value = settings.quality;
   ui.resolution.value = settings.maxWidth ? `width-${settings.maxWidth}` : settings.maxHeight ?? "";
-  ui["segment-seconds"].value = settings.segmentSeconds;
+  segmentSeconds = settings.segmentSeconds;
+  ui["segment-seconds"].value = segmentSeconds;
   ui.encrypt.checked = settings.encrypt;
   ui.finglish.checked = finglish;
+  ui["auto-check-updates"].checked = autoCheckUpdates;
+  ui["updates-auto-check"].checked = autoCheckUpdates;
   settingsDestination = outputDirectory;
+  applyCommittedPreferences();
+}
+
+function applyCommittedPreferences() {
+  const { settings, language, autoCheckUpdates } = preferences;
+  applyTheme();
+  i18n.setLanguage(language);
   ui["row-format"].options[0].textContent = t("useDefaultValue", { value: formatNames[settings.format] });
   ui["row-zip"].options[0].textContent = t("useDefaultValue", { value: packagingLabel(settings.zip) });
   selectControls.sync();
   renderSettingsDetails();
+  updateControls?.setAutoCheck(autoCheckUpdates);
 }
 
 function renderSettingsDetails() {
@@ -298,6 +310,7 @@ function readSettingsForm() {
     ...preferences,
     language: ui.language.value,
     theme: ui.theme.value,
+    autoCheckUpdates: ui["auto-check-updates"].checked,
     outputDirectory: settingsDestination,
     finglish: ui.finglish.checked,
     settings: {
@@ -307,7 +320,7 @@ function readSettingsForm() {
       zip: ui["zip-output"].checked,
       maxWidth,
       maxHeight: maxWidth ? null : Number(resolution) || null,
-      segmentSeconds: ui["segment-seconds"].valueAsNumber,
+      segmentSeconds,
       encrypt: ui.encrypt.checked,
     },
   };
@@ -318,24 +331,38 @@ function outputSettingsChanged(draft) {
     || Object.entries(draft.settings).some(([key, value]) => value !== preferences.settings[key]);
 }
 
+function appSettingsChanged(draft) {
+  return draft.language !== preferences.language || draft.theme !== preferences.theme
+    || draft.autoCheckUpdates !== preferences.autoCheckUpdates;
+}
+
 function updateSettingsActions() {
-  const disabled = !loaded || active !== null || savingSettings || installingUpdate;
+  const disabled = !loaded || active !== null || installingUpdate;
   ui["settings-controls"].disabled = disabled;
+  ui["updates-auto-check"].disabled = disabled;
   if (disabled) selectControls.close();
-  ui["save-settings"].disabled = disabled || choosing || !settingsDirty;
   const status = ui["settings-status"];
-  const key = savingSettings ? "savingSettings" : settingsNotice || (settingsDirty ? "unsavedSettings" : "");
+  const key = savingSettings ? "savingSettings" : settingsNotice;
   const message = key ? t(key) : "";
   if (status.textContent !== message) status.textContent = message;
   status.dataset.state = settingsNotice;
 }
 
 function settingsChanged() {
+  if (!loaded || active || installingUpdate) return;
+  const segment = ui["segment-seconds"];
+  if (segment.validity.valid) {
+    segmentSeconds = segment.valueAsNumber;
+  } else {
+    segment.setAttribute("aria-invalid", "true");
+    ui["segment-error"].hidden = false;
+  }
+  ui["updates-auto-check"].checked = ui["auto-check-updates"].checked;
   const draft = readSettingsForm();
-  settingsDirty = draft.language !== preferences.language || draft.theme !== preferences.theme || outputSettingsChanged(draft);
-  settingsNotice = "";
   renderSettingsDetails();
-  updateSettingsActions();
+  if (!savingSettings && !outputSettingsChanged(draft) && !appSettingsChanged(draft)) return;
+  pendingPreferences = draft;
+  if (!savingSettings) void saveSettings();
 }
 
 function showSettingsTab(selected) {
@@ -346,39 +373,46 @@ function showSettingsTab(selected) {
     tab.tabIndex = active ? 0 : -1;
     ui[tab.getAttribute("aria-controls")].hidden = !active;
   }
+  ui["settings-scroll"].scrollTop = 0;
 }
 
-async function saveSettings(event) {
-  event.preventDefault();
-  if (ui["save-settings"].disabled) return;
-  const segment = ui["segment-seconds"];
-  if (!segment.validity.valid) {
-    showSettingsTab(ui["settings-advanced-tab"]);
-    ui["hls-settings"].open = true;
-    ui["segment-error"].hidden = false;
-    segment.setAttribute("aria-invalid", "true");
-    segment.focus();
-    return;
-  }
-  const snapshot = readSettingsForm();
-  const affectsOutput = outputSettingsChanged(snapshot);
+async function saveSettings() {
+  let refreshPreview = false;
+  if (settingsNotice === "savePreferencesError") dismissAlert();
   savingSettings = true;
   settingsNotice = "";
-  dismissAlert();
+  clearTimeout(settingsNoticeTimer);
   updateChrome();
   try {
-    await invoke("save_preferences", { preferences: snapshot });
-    preferences = snapshot;
-    settingsDirty = false;
-    settingsNotice = "settingsSaved";
-    renderPreferences();
-    if (affectsOutput) schedulePreview();
-  } catch (error) {
-    settingsNotice = "savePreferencesError";
-    showError(t("savePreferencesError"), error);
+    while (pendingPreferences) {
+      const snapshot = pendingPreferences;
+      pendingPreferences = null;
+      const affectsOutput = outputSettingsChanged(snapshot);
+      if (!affectsOutput && !appSettingsChanged(snapshot)) continue;
+      try {
+        await invoke("save_preferences", { preferences: snapshot });
+      } catch (error) {
+        if (pendingPreferences) continue;
+        settingsNotice = "savePreferencesError";
+        renderPreferences();
+        showError(t("savePreferencesError"), error);
+        break;
+      }
+      preferences = snapshot;
+      refreshPreview ||= affectsOutput;
+      applyCommittedPreferences();
+      settingsNotice = "settingsSaved";
+    }
   } finally {
     savingSettings = false;
-    updateChrome();
+    if (settingsNotice === "settingsSaved") {
+      settingsNoticeTimer = setTimeout(() => {
+        settingsNotice = "";
+        updateSettingsActions();
+      }, 2200);
+    }
+    if (refreshPreview) schedulePreview();
+    else updateChrome();
   }
 }
 
@@ -661,18 +695,9 @@ function showView(view) {
     if (name === view) ui[`${name}-nav`].setAttribute("aria-current", "page");
     else ui[`${name}-nav`].removeAttribute("aria-current");
   }
+  updateControls?.setUpdatePageVisible(view === "updates");
   updateChrome();
-  window.scrollTo(0, 0);
   if (view === "history") void refreshHistory();
-}
-
-function setSidebarCollapsed(collapsed) {
-  const label = t(collapsed ? "expandSidebar" : "collapseSidebar");
-  ui["app-sidebar"].classList.toggle("is-collapsed", collapsed);
-  ui["sidebar-toggle"].setAttribute("aria-expanded", String(!collapsed));
-  ui["sidebar-toggle"].setAttribute("aria-label", label);
-  ui["sidebar-toggle"].title = label;
-  ui["sidebar-toggle-label"].textContent = label;
 }
 
 async function startBatch() {
@@ -758,16 +783,8 @@ function handleDrop({ payload }) {
 
 function attachControls() {
   for (const view of views) ui[`${view}-nav`].addEventListener("click", () => showView(view));
-  const sidebarPreference = localStorage.getItem("sidebar-collapsed");
-  setSidebarCollapsed(sidebarPreference === null ? matchMedia("(max-width: 760px)").matches : sidebarPreference === "true");
-  ui["sidebar-toggle"].addEventListener("click", () => {
-    const collapsed = !ui["app-sidebar"].classList.contains("is-collapsed");
-    setSidebarCollapsed(collapsed);
-    localStorage.setItem("sidebar-collapsed", String(collapsed));
-  });
   systemTheme.addEventListener("change", applyTheme);
   document.addEventListener("language-changed", () => {
-    setSidebarCollapsed(ui["app-sidebar"].classList.contains("is-collapsed"));
     for (const item of files.values()) updateRow(item);
     dismissAlert();
     updateChrome();
@@ -799,9 +816,15 @@ function attachControls() {
     showSettingsTab(settingsTabs[next]);
     settingsTabs[next].focus();
   });
-  ui["settings-form"].addEventListener("submit", saveSettings);
   ui["settings-controls"].addEventListener("change", settingsChanged);
-  ui["segment-seconds"].addEventListener("input", settingsChanged);
+  ui["segment-seconds"].addEventListener("input", renderSettingsDetails);
+  ui["segment-seconds"].addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing) settingsChanged();
+  });
+  ui["updates-auto-check"].addEventListener("change", ({ target }) => {
+    ui["auto-check-updates"].checked = target.checked;
+    settingsChanged();
+  });
   ui["choose-destination"].addEventListener("click", chooseDestination);
   ui["reset-destination"].addEventListener("click", () => {
     settingsDestination = null;
@@ -863,13 +886,19 @@ async function initialize() {
     renderPreferences();
     loaded = true;
     updateChrome();
-    void initializeUpdates({
+    updateControls = initializeUpdates({
       invoke,
       listen: native.event.listen,
-      canInstall: () => !active && !inspecting && !choosing && !editing && !deletingHistory && !savingSettings && !settingsDirty
+      autoCheck: preferences.autoCheckUpdates,
+      onOpenUpdate: () => {
+        showView("updates");
+        ui["updates-nav"].focus({ preventScroll: true });
+      },
+      canInstall: () => !active && !inspecting && !choosing && !editing && !deletingHistory && !savingSettings
         && !ui["history-delete-dialog"].open && !currentSelection().length && !window.isOutputPlaybackBusy(),
       onInstalling: (value) => { installingUpdate = value; updateChrome(); },
     });
+    updateControls.setUpdatePageVisible(currentView === "updates");
   } catch (error) {
     showError(t("engineConnectionError"), error);
   }

@@ -37,6 +37,7 @@ enum Phase {
     Idle,
     Checking,
     Current,
+    Available,
     Downloading,
     Ready,
     Installing,
@@ -62,6 +63,7 @@ pub(crate) struct Updates {
 #[derive(Default)]
 struct UpdateState {
     status: UpdateStatus,
+    offered: Option<Update>,
     prepared: Option<(Update, Vec<u8>)>,
     manual_download: Option<String>,
 }
@@ -80,6 +82,8 @@ impl Updates {
         self.change(app, |state| {
             state.status.phase = Phase::Error;
             state.status.error = Some(error);
+            state.offered = None;
+            state.manual_download = None;
         });
     }
 }
@@ -103,7 +107,11 @@ pub(crate) fn get_update_status(app: AppHandle) -> UpdateView {
 }
 
 #[tauri::command]
-pub(crate) async fn check_for_updates(app: AppHandle) {
+pub(crate) async fn check_for_updates(app: AppHandle, automatic: Option<bool>) {
+    if automatic.unwrap_or(false) && !lock(&app.state::<AppState>().preferences).auto_check_updates
+    {
+        return;
+    }
     let updates = app.state::<Updates>();
     let initial_status = {
         let mut state = lock(&updates.inner);
@@ -117,16 +125,17 @@ pub(crate) async fn check_for_updates(app: AppHandle) {
             phase: Phase::Checking,
             ..UpdateStatus::default()
         };
+        state.offered = None;
         state.manual_download = None;
         state.status.clone()
     };
     let _ = app.emit_to("main", "update-status", initial_status);
-    if let Err(error) = check_and_download(&app, &updates).await {
+    if let Err(error) = check_for_release(&app, &updates).await {
         updates.failure(&app, error);
     }
 }
 
-async fn check_and_download(app: &AppHandle, updates: &Updates) -> Result<(), String> {
+async fn check_for_release(app: &AppHandle, updates: &Updates) -> Result<(), String> {
     let language = || app.state::<AppState>().language();
     let (target, filename, automatic) = release_asset(app);
     let releases = format!("https://github.com/{}/releases", repository());
@@ -152,7 +161,7 @@ async fn check_and_download(app: &AppHandle, updates: &Updates) -> Result<(), St
         .timeout(Duration::from_secs(20))
         .build()
         .map_err(|error| error.to_string())?;
-    let Some(mut update) = updater.check().await.map_err(|_| {
+    let Some(update) = updater.check().await.map_err(|_| {
         language().text(
             "اطلاعات آخرین نسخه از GitHub دریافت نشد.",
             "Could not read the latest release from GitHub.",
@@ -173,19 +182,45 @@ async fn check_and_download(app: &AppHandle, updates: &Updates) -> Result<(), St
             )
             .into());
     }
-    if !automatic {
-        updates.change(app, |state| {
-            state.status.phase = Phase::Manual;
-            state.status.available_version = Some(update.version);
-            state.manual_download = Some(expected_installer);
-        });
-        return Ok(());
-    }
-    update.timeout = Some(Duration::from_secs(900));
     updates.change(app, |state| {
-        state.status.phase = Phase::Downloading;
         state.status.available_version = Some(update.version.clone());
+        if automatic {
+            state.status.phase = Phase::Available;
+            state.offered = Some(update);
+        } else {
+            state.status.phase = Phase::Manual;
+            state.manual_download = Some(expected_installer);
+        }
     });
+    Ok(())
+}
+
+#[tauri::command]
+pub(crate) async fn download_update(app: AppHandle) {
+    let updates = app.state::<Updates>();
+    let (update, status) = {
+        let mut state = lock(&updates.inner);
+        if state.status.phase != Phase::Available {
+            return;
+        }
+        let Some(update) = state.offered.take() else {
+            return;
+        };
+        state.status.phase = Phase::Downloading;
+        (update, state.status.clone())
+    };
+    let _ = app.emit_to("main", "update-status", status);
+    if let Err(error) = download_installer(&app, &updates, update).await {
+        updates.failure(&app, error);
+    }
+}
+
+async fn download_installer(
+    app: &AppHandle,
+    updates: &Updates,
+    mut update: Update,
+) -> Result<(), String> {
+    update.timeout = Some(Duration::from_secs(900));
     let mut downloaded = 0u64;
     let mut last_report = 0u64;
     let bytes = update
@@ -207,7 +242,7 @@ async fn check_and_download(app: &AppHandle, updates: &Updates) -> Result<(), St
         )
         .await
         .map_err(|_| {
-            language().text(
+            app.state::<AppState>().language().text(
                 "دانلود یا تأیید امضای بستهٔ GitHub انجام نشد.",
                 "Could not download or verify the GitHub installer.",
             )

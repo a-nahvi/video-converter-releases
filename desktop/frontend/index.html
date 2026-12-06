@@ -29,28 +29,20 @@
     </div>
   </header>
   <div class="app-shell">
-    <aside class="app-sidebar" id="app-sidebar">
-      <nav class="app-nav" id="app-nav" aria-label="بخش‌های برنامه" data-i18n-label="navigation">
-        <button type="button" class="nav-button motion-trigger" id="conversion-nav" aria-current="page" aria-controls="conversion-view" aria-label="تبدیل ویدیو" data-i18n-label="conversion" title="تبدیل ویدیو" data-i18n-title="conversion">
-          <span class="motion-icon motion-film" aria-hidden="true"><span class="icon icon-clapper"></span></span><span class="sidebar-label" data-i18n="conversion">تبدیل ویدیو</span>
-        </button>
-        <button type="button" class="nav-button motion-trigger" id="history-nav" aria-controls="history-view" aria-label="تاریخچه" data-i18n-label="history" title="تاریخچه" data-i18n-title="history">
-          <span class="motion-icon motion-history" aria-hidden="true"><span class="icon icon-time"></span></span><span class="sidebar-label" data-i18n="history">تاریخچه</span>
-        </button>
-        <button type="button" class="nav-button motion-trigger" id="settings-nav" aria-controls="settings-view" aria-label="تنظیمات" data-i18n-label="settings" title="تنظیمات" data-i18n-title="settings">
-          <span class="motion-icon motion-settings" aria-hidden="true"><span class="icon icon-settings"></span></span><span class="sidebar-label" data-i18n="settings">تنظیمات</span>
-        </button>
-        <button type="button" class="nav-button motion-trigger" id="updates-nav" aria-controls="updates-view" aria-label="به‌روزرسانی" data-i18n-label="updates" title="به‌روزرسانی" data-i18n-title="updates">
-          <span class="nav-update-icon" aria-hidden="true"><span class="motion-icon motion-refresh"><span class="icon icon-refresh"></span></span><span id="update-indicator" hidden></span></span><span class="sidebar-label" data-i18n="updates">به‌روزرسانی</span>
-        </button>
-      </nav>
-      <div class="sidebar-footer">
-        <p class="local-status" title="پردازش روی دستگاه" data-i18n-title="localProcessing"><span class="icon icon-shield" aria-hidden="true"></span><span class="sidebar-label" data-i18n="localProcessing">پردازش روی دستگاه</span></p>
-        <button type="button" class="sidebar-toggle" id="sidebar-toggle" aria-controls="app-nav" aria-expanded="true" aria-label="جمع کردن منو" data-i18n-label="collapseSidebar" title="جمع کردن منو" data-i18n-title="collapseSidebar">
-          <span class="icon icon-chevron" aria-hidden="true"></span><span class="sidebar-label" id="sidebar-toggle-label" data-i18n="collapseSidebar">جمع کردن منو</span>
-        </button>
-      </div>
-    </aside>
+    <nav class="app-nav" id="app-nav" aria-label="بخش‌های برنامه" data-i18n-label="navigation">
+      <button type="button" class="nav-button motion-trigger" id="conversion-nav" aria-current="page" aria-controls="conversion-view">
+        <span class="motion-icon motion-film" aria-hidden="true"><span class="icon icon-clapper"></span></span><span data-i18n="conversion">تبدیل ویدیو</span>
+      </button>
+      <button type="button" class="nav-button motion-trigger" id="history-nav" aria-controls="history-view">
+        <span class="motion-icon motion-history" aria-hidden="true"><span class="icon icon-time"></span></span><span data-i18n="history">تاریخچه</span>
+      </button>
+      <button type="button" class="nav-button motion-trigger" id="settings-nav" aria-controls="settings-view">
+        <span class="motion-icon motion-settings" aria-hidden="true"><span class="icon icon-settings"></span></span><span data-i18n="settings">تنظیمات</span>
+      </button>
+      <button type="button" class="nav-button motion-trigger" id="updates-nav" aria-controls="updates-view">
+        <span class="motion-icon motion-refresh" aria-hidden="true"><span class="icon icon-refresh"></span></span><span data-i18n="updates">به‌روزرسانی</span><span id="update-indicator" aria-hidden="true" hidden></span>
+      </button>
+    </nav>
 
     <div class="app-content">
     <main class="app-main">
@@ -60,12 +52,19 @@
           <span class="icon icon-cross" aria-hidden="true"></span>
         </button>
       </div>
+      <div class="update-notice" id="update-notice" hidden>
+        <span class="section-icon icon icon-info" aria-hidden="true"></span>
+        <p role="status"><span data-i18n="updateAvailableTitle">نسخهٔ جدید در دسترس است</span> <bdi id="notice-version" dir="ltr"></bdi></p>
+        <button type="button" class="btn btn-outline-studio" id="view-update-notice" data-i18n="viewUpdate">مشاهدهٔ نسخه</button>
+        <button type="button" class="btn icon-only" id="dismiss-update-notice" aria-label="بستن پیام" data-i18n-label="dismissMessage"><span class="icon icon-cross" aria-hidden="true"></span></button>
+      </div>
 
-      <section id="settings-view" class="settings-view" aria-labelledby="settings-heading" hidden>
-        <div class="page-heading">
-          <div><h1 id="settings-heading" data-i18n="settings">تنظیمات</h1><p data-i18n="settingsDescription">ظاهر برنامه و پیش‌فرض‌های تبدیل را تنظیم کنید.</p></div>
-        </div>
-        <form class="settings-panel" id="settings-form" aria-labelledby="settings-heading" novalidate>
+      <section id="settings-view" class="workspace-view" aria-labelledby="settings-heading" hidden>
+        <div class="workspace-panel">
+          <div class="panel-heading">
+            <span class="section-icon icon icon-settings" aria-hidden="true"></span><h1 id="settings-heading" data-i18n="settings">تنظیمات</h1>
+            <p id="settings-status" role="status"></p>
+          </div>
           <div class="settings-tabs" id="settings-tabs" role="tablist" aria-label="بخش‌های تنظیمات" data-i18n-label="settingsSections">
             <button type="button" class="settings-tab" id="settings-basic-tab" role="tab" aria-selected="true" aria-controls="settings-basic">
               <span class="icon icon-tune" aria-hidden="true"></span><span data-i18n="basicSettings">پایه</span>
@@ -74,17 +73,17 @@
               <span class="icon icon-settings" aria-hidden="true"></span><span data-i18n="advancedSettings">پیشرفته</span>
             </button>
           </div>
+          <div class="panel-scroll settings-scroll" id="settings-scroll" role="region" aria-labelledby="settings-heading" tabindex="0">
           <fieldset id="settings-controls" disabled>
             <div id="settings-basic" role="tabpanel" aria-labelledby="settings-basic-tab">
-              <div class="settings-group">
-                <div class="preference-row">
+                <div class="settings-group preference-row">
                   <label class="form-label" for="language" data-i18n="language">زبان برنامه</label>
                   <select class="form-select" id="language" data-custom-select>
                     <option value="fa" lang="fa" dir="rtl">فارسی</option>
                     <option value="en" lang="en" dir="ltr">English</option>
                   </select>
                 </div>
-                <div class="preference-row">
+                <div class="settings-group preference-row">
                   <label class="form-label" for="theme" data-i18n="theme">ظاهر برنامه</label>
                   <select class="form-select" id="theme" data-custom-select>
                     <option value="system" data-i18n="themeSystem">مطابق سیستم</option>
@@ -92,25 +91,31 @@
                     <option value="dark" data-i18n="themeDark">تاریک</option>
                   </select>
                 </div>
-              </div>
-              <div class="settings-group settings-columns">
+              <div class="settings-group form-check form-switch switch-line update-toggle">
+                <input class="form-check-input" id="auto-check-updates" type="checkbox" role="switch" aria-describedby="auto-check-help" checked>
                 <div>
-                  <label class="form-label" for="format" data-i18n="format">قالب فایل</label>
-                  <select class="form-select" id="format" aria-describedby="format-help" data-custom-select data-icon="film">
-                    <option value="hls" data-note="پخش آنلاین چندبخشی" data-i18n-note="hlsNote">HLS</option>
-                    <option value="mp4" data-note="سازگار با بیشتر دستگاه‌ها" data-i18n-note="mp4Note">MP4</option>
-                    <option value="webm" data-note="مناسب انتشار در وب" data-i18n-note="webmNote">WebM</option>
-                  </select>
+                  <label class="form-check-label" for="auto-check-updates" data-i18n="autoCheckUpdates">بررسی خودکار نسخهٔ جدید</label>
+                  <p class="option-help" id="auto-check-help" data-i18n="autoCheckHelp">وقتی نسخهٔ تازه‌ای منتشر شود، برنامه پیام می‌دهد.</p>
+                </div>
+              </div>
+              <div class="settings-group preference-row">
+                <div>
+                  <label class="form-label" for="format" data-i18n="defaultFormat">قالب پیش‌فرض</label>
                   <p class="option-help" id="format-help" data-i18n="format_hls">فهرست پخش و قطعه‌های HLS</p>
                 </div>
-                <div>
-                  <label class="form-label" for="quality" data-i18n="quality">کیفیت</label>
-                  <select class="form-select" id="quality" data-custom-select>
-                    <option value="high" data-i18n="quality_high">بالا</option>
-                    <option value="balanced" selected data-i18n="quality_balanced">متعادل</option>
-                    <option value="compact" data-i18n="quality_compact">کم‌حجم</option>
-                  </select>
-                </div>
+                <select class="form-select" id="format" aria-describedby="format-help" data-custom-select data-icon="film">
+                  <option value="hls" data-note="پخش آنلاین چندبخشی" data-i18n-note="hlsNote">HLS</option>
+                  <option value="mp4" data-note="سازگار با بیشتر دستگاه‌ها" data-i18n-note="mp4Note">MP4</option>
+                  <option value="webm" data-note="مناسب انتشار در وب" data-i18n-note="webmNote">WebM</option>
+                </select>
+              </div>
+              <div class="settings-group preference-row">
+                <label class="form-label" for="quality" data-i18n="quality">کیفیت</label>
+                <select class="form-select" id="quality" data-custom-select>
+                  <option value="high" data-i18n="quality_high">بالا</option>
+                  <option value="balanced" selected data-i18n="quality_balanced">متعادل</option>
+                  <option value="compact" data-i18n="quality_compact">کم‌حجم</option>
+                </select>
               </div>
               <div class="settings-group">
                 <p class="form-label" id="location-label" data-i18n="outputLocation">محل ذخیره</p>
@@ -147,7 +152,7 @@
                 </div>
                 <p class="option-help name-example" id="finglish-help"><span data-i18n="example">مثال</span> <bdi lang="fa" dir="rtl">جلسه اول</bdi><span class="icon icon-arrow-left" aria-hidden="true"></span><bdi>session-aval</bdi></p>
               </div>
-              <details class="disclosure advanced-settings" id="hls-settings">
+              <details class="disclosure advanced-settings" id="hls-settings" open>
                 <summary class="disclosure-trigger">
                   <span class="icon icon-settings disclosure-leading" aria-hidden="true"></span>
                   <span data-i18n="hlsSettings">تنظیمات HLS</span>
@@ -172,34 +177,26 @@
               </details>
             </div>
           </fieldset>
-          <div class="settings-actions">
-            <p id="settings-status" role="status"></p>
-            <button type="submit" class="btn btn-primary-studio settings-save" id="save-settings" disabled>
-              <span class="icon icon-check" aria-hidden="true"></span><span data-i18n="saveSettings">ذخیرهٔ تنظیمات</span>
-            </button>
           </div>
-        </form>
+        </div>
       </section>
 
-      <section id="conversion-view" aria-labelledby="conversion-title">
-        <div class="page-heading">
-          <div><h1 id="conversion-title" data-i18n="conversion">تبدیل ویدیو</h1><p data-i18n="conversionDescription">قالب و بسته‌بندی هر ویدیو را از همان ردیف انتخاب کنید.</p></div>
-        </div>
+      <section id="conversion-view" class="workspace-view" aria-labelledby="conversion-title">
         <section class="queue-workspace" aria-labelledby="queue-title">
           <div id="drop-zone" class="drop-zone motion-trigger">
             <div class="drop-content">
               <div class="drop-glyph" aria-hidden="true"><span class="motion-icon motion-film"><span class="icon icon-clapper"></span></span></div>
               <div class="drop-text">
-                <h2 data-i18n="dropVideos">ویدیوها را اینجا رها کنید</h2>
+                <h1 id="conversion-title" data-i18n="dropVideos">ویدیوها را اینجا رها کنید</h1>
                 <p data-i18n="dropNote">می‌توانید چند فایل را هم‌زمان اضافه کنید.</p>
               </div>
-              <button type="button" class="btn btn-outline-studio action-icon choose-video" id="drop-choose" aria-label="انتخاب ویدیو" data-i18n-label="chooseVideos" title="انتخاب ویدیو" data-i18n-title="chooseVideos" disabled>
-                <span class="icon icon-upload" aria-hidden="true"></span>
+              <button type="button" class="btn btn-outline-studio labelled-button choose-video" id="drop-choose" disabled>
+                <span class="icon icon-upload" aria-hidden="true"></span><span data-i18n="chooseVideos">انتخاب ویدیو</span>
               </button>
             </div>
           </div>
 
-          <div class="queue-panel">
+          <div class="workspace-panel queue-panel">
             <div class="panel-heading queue-heading">
               <div class="queue-title-group">
                 <span class="section-icon icon icon-queue" aria-hidden="true"></span>
@@ -213,10 +210,13 @@
               <p data-i18n="emptyQueue">صف تبدیل خالی است</p>
               <span data-i18n="emptyQueueHelp">ویدیوها را اضافه کنید تا نام و حجم تقریبی خروجی را ببینید.</span>
             </div>
-            <div class="queue-scroll" id="queue-scroll" hidden>
+            <div class="queue-columns" id="queue-columns" aria-hidden="true" hidden>
+              <span data-i18n="inputFile">فایل ورودی</span><span data-i18n="output">خروجی</span><span title="بازهٔ تخمینی با تنظیمات فعلی" data-i18n-title="estimateTooltip" data-i18n="estimatedSize">حجم تقریبی</span><span data-i18n="status">وضعیت</span><span data-i18n="actions">عملیات</span>
+            </div>
+            <div class="panel-scroll queue-scroll" id="queue-scroll" role="region" aria-labelledby="queue-title" tabindex="0" hidden>
               <table class="queue-table" aria-labelledby="queue-title">
                 <colgroup><col class="col-file"><col class="col-output"><col class="col-size"><col class="col-status"><col class="col-actions"></colgroup>
-                <thead><tr><th scope="col" data-i18n="inputFile">فایل ورودی</th><th scope="col" data-i18n="outputName">نام خروجی</th><th scope="col" title="بازهٔ تخمینی با تنظیمات فعلی" data-i18n-title="estimateTooltip" data-i18n="estimatedSize">حجم تقریبی</th><th scope="col" data-i18n="status">وضعیت</th><th scope="col" class="queue-action-heading" data-i18n="actions">عملیات</th></tr></thead>
+                <thead class="visually-hidden"><tr><th scope="col" data-i18n="inputFile">فایل ورودی</th><th scope="col" data-i18n="outputName">نام خروجی</th><th scope="col" data-i18n="estimatedSize">حجم تقریبی</th><th scope="col" data-i18n="status">وضعیت</th><th scope="col" data-i18n="actions">عملیات</th></tr></thead>
                 <tbody id="queue-list"></tbody>
               </table>
             </div>
@@ -224,17 +224,17 @@
         </section>
       </section>
 
-      <section id="history-view" class="history-view" aria-labelledby="history-title" hidden>
-        <div class="page-heading history-heading">
-          <div>
-            <h1 id="history-title" data-i18n="conversionHistory">تاریخچهٔ تبدیل</h1>
-            <p data-i18n="historyDescription">نتیجهٔ تبدیل‌ها و مسیر فایل‌های خروجی را اینجا پیدا کنید.</p>
-          </div>
+      <section id="history-view" class="workspace-view history-view" aria-labelledby="history-title" hidden>
+        <div class="workspace-panel">
+        <div class="panel-heading history-heading">
+          <span class="section-icon icon icon-time" aria-hidden="true"></span>
+          <h1 id="history-title" data-i18n="conversionHistory">تاریخچهٔ تبدیل</h1>
           <div class="history-tools">
             <p id="history-count" class="history-count" aria-live="polite" hidden></p>
             <button type="button" class="btn btn-stop action-icon" id="history-clear" aria-label="پاک کردن کل تاریخچه" data-i18n-label="clearHistory" title="پاک کردن کل تاریخچه" data-i18n-title="clearHistory" hidden><span class="icon icon-trash" aria-hidden="true"></span></button>
           </div>
         </div>
+        <div class="panel-scroll history-scroll" id="history-scroll" role="region" aria-labelledby="history-title" tabindex="0">
         <div id="history-empty" class="history-empty" hidden>
           <span class="history-empty-icon" aria-hidden="true"><span class="icon icon-time"></span></span>
           <h2 id="history-state-title" data-i18n="emptyHistory">هنوز تبدیلی ثبت نشده است</h2>
@@ -242,27 +242,35 @@
           <button type="button" class="btn btn-outline-studio action-icon" id="history-convert" aria-label="رفتن به تبدیل ویدیو" data-i18n-label="goToConversion" title="رفتن به تبدیل ویدیو" data-i18n-title="goToConversion"><span class="icon icon-film" aria-hidden="true"></span></button>
         </div>
         <div id="history-list" class="history-list" aria-busy="false"></div>
+        </div>
+        </div>
       </section>
 
-      <section id="updates-view" class="updates-view" aria-labelledby="updates-title" hidden>
-        <div class="page-heading"><h1 id="updates-title" data-i18n="appUpdates">به‌روزرسانی برنامه</h1></div>
-        <div class="settings-panel">
+      <section id="updates-view" class="workspace-view" aria-labelledby="updates-title" hidden>
+        <div class="workspace-panel">
           <div class="panel-heading update-heading">
-            <span class="update-glyph icon icon-refresh" aria-hidden="true"></span>
-            <div><h2 data-i18n="installedVersion">نسخهٔ نصب‌شده</h2><bdi id="installed-version" dir="ltr"></bdi></div>
-            <button type="button" class="btn btn-outline-studio action-icon" id="check-update-now" aria-label="بررسی نسخهٔ جدید" data-i18n-label="checkForUpdates" title="بررسی نسخهٔ جدید" data-i18n-title="checkForUpdates"><span class="icon icon-refresh" aria-hidden="true"></span></button>
+            <span class="section-icon icon icon-refresh" aria-hidden="true"></span><h1 id="updates-title" data-i18n="appUpdates">به‌روزرسانی برنامه</h1>
+            <button type="button" class="btn btn-outline-studio labelled-button" id="check-update-now" disabled><span class="icon icon-refresh" aria-hidden="true"></span><span data-i18n="checkForUpdates">بررسی نسخهٔ جدید</span></button>
           </div>
-          <div class="dialog-body update-body">
-            <p id="update-message" class="update-message" role="status"></p>
-            <progress id="update-progress" max="100" aria-label="پیشرفت دانلود نسخهٔ جدید" data-i18n-label="downloadProgress" hidden></progress>
-            <button type="button" id="update-download" class="btn btn-outline-studio action-icon" aria-label="دانلود بسته از GitHub" data-i18n-label="downloadUpdatePackage" title="دانلود بسته از GitHub" data-i18n-title="downloadUpdatePackage" hidden><span class="icon icon-arrow-left update-download-icon" aria-hidden="true"></span></button>
-            <p id="update-error" class="update-error" hidden></p>
-          </div>
-          <div class="update-source">
-            <span class="icon icon-shield" aria-hidden="true"></span>
-            <div>
-              <p><span data-i18n="updateSource">منبع به‌روزرسانی</span> <bdi>GitHub Releases</bdi></p>
-              <bdi id="update-repository" dir="ltr" class="update-repository"></bdi>
+          <div class="panel-scroll updates-scroll" role="region" aria-labelledby="updates-title" tabindex="0">
+            <div class="update-body">
+              <div class="version-grid">
+                <div class="version-card"><span data-i18n="installedVersion">نسخهٔ نصب‌شده</span><bdi id="installed-version" dir="ltr"></bdi></div>
+                <div class="version-card" id="available-version-card" hidden><span data-i18n="newVersion">نسخهٔ جدید</span><bdi id="available-version" dir="ltr"></bdi></div>
+              </div>
+              <div class="update-state">
+                <p id="update-message" class="update-message" role="status"></p>
+                <button type="button" id="update-download" class="btn btn-primary-studio labelled-button" hidden><span class="icon icon-arrow-left update-download-icon" aria-hidden="true"></span><span id="update-download-label" data-i18n="downloadAndInstall">دانلود و نصب</span></button>
+              </div>
+              <progress id="update-progress" max="100" aria-label="پیشرفت دانلود نسخهٔ جدید" data-i18n-label="downloadProgress" hidden></progress>
+              <p id="update-error" class="update-error" hidden></p>
+            </div>
+            <div class="form-check form-switch switch-line update-toggle update-page-toggle">
+              <input class="form-check-input" id="updates-auto-check" type="checkbox" role="switch" aria-describedby="updates-auto-help" checked disabled>
+              <div>
+                <label class="form-check-label" for="updates-auto-check" data-i18n="autoCheckUpdates">بررسی خودکار نسخهٔ جدید</label>
+                <p class="option-help" id="updates-auto-help" data-i18n="autoCheckHelp">وقتی نسخهٔ تازه‌ای منتشر شود، برنامه پیام می‌دهد.</p>
+              </div>
             </div>
           </div>
         </div>
@@ -283,8 +291,8 @@
           <span class="icon icon-folder" aria-hidden="true"></span>
         </button>
         <button type="button" class="btn btn-stop action-icon" id="cancel-batch" aria-label="توقف تبدیل" data-i18n-label="stopConversion" title="توقف تبدیل" data-i18n-title="stopConversion" hidden><span class="icon icon-stop" aria-hidden="true"></span></button>
-        <button type="button" class="btn btn-primary-studio action-icon" id="start-batch" aria-label="شروع تبدیل" data-i18n-label="startConversion" title="شروع تبدیل" data-i18n-title="startConversion" disabled>
-          <span class="icon icon-play" aria-hidden="true"></span>
+        <button type="button" class="btn btn-primary-studio labelled-button" id="start-batch" disabled>
+          <span class="icon icon-play" aria-hidden="true"></span><span id="start-batch-label" data-i18n="startConversion">شروع تبدیل</span>
         </button>
       </div>
     </footer>

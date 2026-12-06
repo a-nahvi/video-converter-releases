@@ -68,7 +68,7 @@ def check_branding(session, js):
                               "getComputedStyle(item.querySelector('.motion-icon'), '::after').animationName "
                               "=== 'iconly-frames';", selector), f"Iconly hover in {selector}")
     assert js("return getComputedStyle(document.querySelector('#drop-choose .icon')).display !== 'none'")
-    print("Iconly action buttons and all four sidebar hover animations passed", flush=True)
+    print("Iconly action buttons and all four navigation hover animations passed", flush=True)
 
 
 def verify_output(folder, output, output_format, zipped, ffmpeg):
@@ -118,20 +118,20 @@ def app_smoke(session, folders, ffmpeg):
         check_branding(session, js)
 
     js("document.querySelector('#settings-nav').click();")
-    assert js("return preferences.theme === 'system' && document.querySelector('#save-settings').disabled")
+    assert js("return preferences.theme === 'system' && preferences.autoCheckUpdates "
+              "&& !document.querySelector('#save-settings')")
     js("document.querySelector('#settings-advanced-tab').click();")
     assert js("return document.querySelector('#settings-basic').hidden "
               "&& !document.querySelector('#settings-advanced').hidden")
     js("document.querySelector('#settings-basic-tab').click(); "
        "document.querySelector('#language-trigger').click(); document.querySelector('#language-options-1').click(); "
-       "document.querySelector('#theme-trigger').click(); document.querySelector('#theme-options-2').click();")
-    assert js("return document.documentElement.lang === 'fa' && preferences.theme === 'system' "
-              "&& !document.querySelector('#save-settings').disabled")
-    js("document.querySelector('#save-settings').click();")
+       "document.querySelector('#theme-trigger').click(); document.querySelector('#theme-options-2').click(); "
+       "document.querySelector('#auto-check-updates').click();")
     wait_until(lambda: js("return document.documentElement.dir === 'ltr' && document.documentElement.lang === 'en' "
-                          "&& document.documentElement.dataset.theme === 'dark' && !savingSettings"),
-               "saved appearance and English left-to-right layout")
-    print("Basic and Advanced settings, explicit save and dark appearance passed", flush=True)
+                          "&& document.documentElement.dataset.theme === 'dark' && !preferences.autoCheckUpdates "
+                          "&& !document.querySelector('#updates-auto-check').checked && !savingSettings"),
+               "autosaved appearance, language and automatic update preference")
+    print("Basic and Advanced settings, autosave, update preference and dark appearance passed", flush=True)
     js("document.querySelector('#conversion-nav').click();")
     js("if (window.Hls) { const trigger = Hls.prototype.trigger; "
        "Hls.prototype.trigger = function(event, data) { "
@@ -142,6 +142,12 @@ def app_smoke(session, folders, ffmpeg):
     js("handleDrop({payload:{type:'drop', paths:arguments[0]}});", paths)
     wait_until(lambda: js("return document.querySelectorAll('#queue-list tr').length") == len(CASES),
                "all inputs in the queue")
+    assert js("const chrome = document.querySelector('.window-titlebar').getBoundingClientRect(); "
+              "const nav = document.querySelector('#app-nav').getBoundingClientRect(); "
+              "const queue = document.querySelector('#queue-scroll').getBoundingClientRect(); "
+              "const page = document.scrollingElement; "
+              "return chrome.top === 0 && nav.top === chrome.bottom && queue.top > nav.bottom "
+              "&& page.scrollHeight <= page.clientHeight + 1;")
 
     for index, (output_format, zipped) in enumerate(CASES[1:], 1):
         js("document.querySelectorAll('#queue-list .row-output-button')[arguments[0]].click();", index)
@@ -249,6 +255,7 @@ def main(application, ffmpeg):
                     encoding="utf-8"
                 ))
                 assert preferences["language"] == "en" and preferences["theme"] == "dark"
+                assert preferences["autoCheckUpdates"] is False
             except Exception:
                 print(log.read_text(errors="replace"), file=sys.stderr)
                 raise

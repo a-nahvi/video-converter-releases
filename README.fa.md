@@ -4,7 +4,7 @@
 
 ویدیوها را به‌صورت دسته‌ای روی دستگاه تبدیل کنید و قالب و بسته‌بندی هر فایل را جداگانه انتخاب کنید. برنامه رابط فارسی و انگلیسی دارد و از HLS رمزگذاری‌شده، MP4 و WebM پشتیبانی می‌کند.
 
-## [دانلود نصب‌کنندهٔ ویندوز ۶۴ بیتی](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.1/VideoConverter-1.9.1-windows-x64-setup.exe)
+## [دانلود نصب‌کنندهٔ ویندوز ۶۴ بیتی](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.2/VideoConverter-1.9.2-windows-x64-setup.exe)
 
 [English](README.md) · [آخرین انتشار](https://github.com/a-nahvi/video-converter-releases/releases/latest)
 
@@ -14,9 +14,9 @@
 
 | بسته | کاربرد | دریافت |
 | --- | --- | --- |
-| AppImage | اجرای قابل‌حمل با مجوز اجرایی روی لینوکس x64 | [دانلود AppImage](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.1/VideoConverter-1.9.1-linux-x64.AppImage) |
-| DEB | نصب در Ubuntu 22.04 به بعد و Debian 12 به بعد با `apt` | [دانلود DEB](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.1/VideoConverter-1.9.1-linux-x64.deb) |
-| RPM | نصب در Fedora با `dnf` | [دانلود RPM](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.1/VideoConverter-1.9.1-linux-x64.rpm) |
+| AppImage | اجرای قابل‌حمل با مجوز اجرایی روی لینوکس x64 | [دانلود AppImage](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.2/VideoConverter-1.9.2-linux-x64.AppImage) |
+| DEB | نصب در Ubuntu 22.04 به بعد و Debian 12 به بعد با `apt` | [دانلود DEB](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.2/VideoConverter-1.9.2-linux-x64.deb) |
+| RPM | نصب در Fedora با `dnf` | [دانلود RPM](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.2/VideoConverter-1.9.2-linux-x64.rpm) |
 
 موتور تبدیل همراه هر سه بسته است. دستورهای نصب و هش فایل‌ها در راهنمای انگلیسی و صفحهٔ انتشار آمده‌اند. [دستورهای نصب لینوکس](README.md#linux-x64) · [صفحهٔ انتشار](https://github.com/a-nahvi/video-converter-releases/releases/latest)
 
@@ -36,11 +36,11 @@
 
 ## به‌روزرسانی
 
-برنامه هنگام اجرا و هر شش ساعت فایل انتشار عمومی GitHub را بررسی می‌کند. ویندوز و AppImage بستهٔ امضاشده را پس از پایان کارهای صف نصب می‌کنند. در DEB و RPM، بخش **به‌روزرسانی** بستهٔ مناسب را برای نصب با مدیر بستهٔ سیستم نشان می‌دهد. اگر نسخهٔ قدیمی ویندوز توکن می‌خواهد، نصب‌کنندهٔ جدید را یک‌بار اجرا کنید. [تاریخچهٔ نسخه‌ها](https://github.com/a-nahvi/video-converter-releases/releases)
+با فعال بودن بررسی خودکار، برنامه هنگام اجرا و هر شش ساعت انتشارهای GitHub را بررسی می‌کند و برای نسخهٔ تازه پیام می‌دهد. این گزینه در **تنظیمات ← پایه** و بررسی دستی در **به‌روزرسانی** در دسترس است. در ویندوز و AppImage با انتخاب **دانلود و نصب**، برنامه امضای بسته را بررسی می‌کند و پس از پایان کارهای صف آن را نصب می‌کند. در DEB و RPM، بخش **به‌روزرسانی** لینک بستهٔ مناسب را برای نصب با مدیر بستهٔ سیستم باز می‌کند. اگر نسخهٔ قدیمی ویندوز توکن می‌خواهد، نصب‌کنندهٔ جدید را یک‌بار اجرا کنید. [تاریخچهٔ نسخه‌ها](https://github.com/a-nahvi/video-converter-releases/releases)
 
 ## زبان و ظاهر برنامه
 
-در **تنظیمات ← پایه** فارسی را برای چیدمان راست‌چین یا English را برای چیدمان چپ‌چین انتخاب کنید. ظاهر برنامه را روی روشن، تاریک یا مطابق سیستم بگذارید و برای اعمال تغییرات روی **ذخیرهٔ تنظیمات** بزنید.
+تبدیل ویدیو، تاریخچه، تنظیمات و به‌روزرسانی از نوار زیر عنوان پنجره در دسترس‌اند. در **تنظیمات ← پایه** زبان و ظاهر برنامه را انتخاب کنید. تغییرات همان لحظه اعمال و ذخیره می‌شوند.
 
 ## پشتیبانی
 

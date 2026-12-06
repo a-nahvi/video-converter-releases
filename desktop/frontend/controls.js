@@ -131,7 +131,7 @@ function enhanceSelects(selects) {
       const bounds = trigger.getBoundingClientRect();
       const gap = 6;
       const viewport = document.documentElement;
-      const top = root.closest("dialog") ? gap : document.querySelector(".window-titlebar").getBoundingClientRect().bottom + gap;
+      const top = root.closest("dialog") ? gap : document.getElementById("app-nav").getBoundingClientRect().bottom + gap;
       const bottom = viewport.clientHeight - gap;
       const body = root.closest(".dialog-layout .dialog-body")?.getBoundingClientRect();
       list.style.width = `${bounds.width}px`;

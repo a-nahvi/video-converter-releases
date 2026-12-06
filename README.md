@@ -1,7 +1,7 @@
 <div align="center">
   <h1>Video Converter</h1>
   <p>Batch video conversion for Windows and Linux. Export encrypted HLS, MP4 and WebM on your device, with optional ZIP per video and an English or Persian interface.</p>
-  <h2><a href="https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.1/VideoConverter-1.9.1-windows-x64-setup.exe">Download for Windows x64</a></h2>
+  <h2><a href="https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.2/VideoConverter-1.9.2-windows-x64-setup.exe">Download for Windows x64</a></h2>
   <p><a href="#linux-x64">Linux packages</a> · <a href="README.fa.md">راهنمای فارسی</a> · <a href="https://github.com/a-nahvi/video-converter-releases/releases/latest">Latest release</a></p>
 </div>
 
@@ -14,9 +14,9 @@
 
 | Download | Use on | Install or run |
 | --- | --- | --- |
-| [AppImage](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.1/VideoConverter-1.9.1-linux-x64.AppImage) | Linux x64 with glibc 2.35 or later | `chmod +x VideoConverter-1.9.1-linux-x64.AppImage` then `./VideoConverter-1.9.1-linux-x64.AppImage` |
-| [DEB](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.1/VideoConverter-1.9.1-linux-x64.deb) | Ubuntu 22.04+, Debian 12+ | `sudo apt install ./VideoConverter-1.9.1-linux-x64.deb` |
-| [RPM](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.1/VideoConverter-1.9.1-linux-x64.rpm) | Fedora x64 | `sudo dnf install ./VideoConverter-1.9.1-linux-x64.rpm` |
+| [AppImage](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.2/VideoConverter-1.9.2-linux-x64.AppImage) | Linux x64 with glibc 2.35 or later | `chmod +x VideoConverter-1.9.2-linux-x64.AppImage` then `./VideoConverter-1.9.2-linux-x64.AppImage` |
+| [DEB](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.2/VideoConverter-1.9.2-linux-x64.deb) | Ubuntu 22.04+, Debian 12+ | `sudo apt install ./VideoConverter-1.9.2-linux-x64.deb` |
+| [RPM](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.2/VideoConverter-1.9.2-linux-x64.rpm) | Fedora x64 | `sudo dnf install ./VideoConverter-1.9.2-linux-x64.rpm` |
 
 On a system without FUSE 2, run the AppImage with `--appimage-extract-and-run`. The three packages include FFmpeg and FFprobe with the encoders used by the app. [Release notes and checksums](https://github.com/a-nahvi/video-converter-releases/releases/latest)
 
@@ -31,7 +31,7 @@ On a system without FUSE 2, run the AppImage with `--appimage-extract-and-run`. 
 
 ## Language and appearance
 
-Under **Settings → Basic**, choose English for a left-to-right layout or فارسی for a right-to-left layout. Choose Light, Dark or Match system, then select **Save settings** to apply your changes.
+Use the navigation bar below the window title to move between Convert videos, History, Settings and Updates. Under **Settings → Basic**, choose English or فارسی and set the appearance to Light, Dark or Match system. Changes apply and save automatically.
 
 | Output | Saved files | Default destination beside the input |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ ZIP packaging and HLS are enabled by default, with 10-second segments, AES-128 e
 
 ## Updates and local processing
 
-The app checks public GitHub release files at launch and every six hours while open. Windows and AppImage verify the signed update and install it when the queue is idle. On DEB and RPM, the **Updates** page links to the matching package for installation with the system package manager. If an earlier Windows version asks for a GitHub token, run the current installer once to migrate. [Release history](https://github.com/a-nahvi/video-converter-releases/releases)
+With automatic checks enabled, the app checks public GitHub release files at launch and every six hours while open and announces new versions. Use **Settings → Basic** to change this preference or **Updates** to check manually. On Windows and AppImage, choose **Download and install** to get the signed installer. The app verifies the signature and installs when the queue is idle. On DEB and RPM, the **Updates** page opens the matching package for installation with the system package manager. If an earlier Windows version asks for a GitHub token, run the current installer once to migrate. [Release history](https://github.com/a-nahvi/video-converter-releases/releases)
 
 Conversion, filename transliteration, playback and history run on your device. The updater connects to GitHub over HTTPS. Video Converter is built with Rust and Tauri and uses FFmpeg for encoding. Bundled libraries and FFmpeg source information are listed in the [third-party notices](docs/third-party.md).
 
