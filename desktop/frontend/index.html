@@ -30,17 +30,17 @@
   </header>
   <div class="app-shell">
     <nav class="app-nav" id="app-nav" aria-label="بخش‌های برنامه" data-i18n-label="navigation">
-      <button type="button" class="nav-button motion-trigger" id="conversion-nav" aria-current="page" aria-controls="conversion-view">
-        <span class="motion-icon motion-film" aria-hidden="true"><span class="icon icon-clapper"></span></span><span data-i18n="conversion">تبدیل ویدیو</span>
+      <button type="button" class="nav-button" id="conversion-nav" aria-current="page" aria-controls="conversion-view">
+        <span class="icon icon-clapper" aria-hidden="true"></span><span data-i18n="conversion">تبدیل ویدیو</span>
       </button>
-      <button type="button" class="nav-button motion-trigger" id="history-nav" aria-controls="history-view">
-        <span class="motion-icon motion-history" aria-hidden="true"><span class="icon icon-time"></span></span><span data-i18n="history">تاریخچه</span>
+      <button type="button" class="nav-button" id="history-nav" aria-controls="history-view">
+        <span class="icon icon-time" aria-hidden="true"></span><span data-i18n="history">تاریخچه</span>
       </button>
-      <button type="button" class="nav-button motion-trigger" id="settings-nav" aria-controls="settings-view">
-        <span class="motion-icon motion-settings" aria-hidden="true"><span class="icon icon-settings"></span></span><span data-i18n="settings">تنظیمات</span>
+      <button type="button" class="nav-button" id="settings-nav" aria-controls="settings-view">
+        <span class="icon icon-settings" aria-hidden="true"></span><span data-i18n="settings">تنظیمات</span>
       </button>
-      <button type="button" class="nav-button motion-trigger" id="updates-nav" aria-controls="updates-view">
-        <span class="motion-icon motion-refresh" aria-hidden="true"><span class="icon icon-refresh"></span></span><span data-i18n="updates">به‌روزرسانی</span><span id="update-indicator" aria-hidden="true" hidden></span>
+      <button type="button" class="nav-button" id="updates-nav" aria-controls="updates-view">
+        <span class="icon icon-refresh" aria-hidden="true"></span><span data-i18n="updates">به‌روزرسانی</span><span id="update-indicator" aria-hidden="true" hidden></span>
       </button>
     </nav>
 
@@ -119,8 +119,8 @@
               </div>
               <div class="settings-group">
                 <p class="form-label" id="location-label" data-i18n="outputLocation">محل ذخیره</p>
-                <div class="path-option motion-trigger" aria-labelledby="location-label">
-                  <span class="motion-icon motion-folder" aria-hidden="true"><span class="icon icon-folder"></span></span>
+                <div class="path-option" aria-labelledby="location-label">
+                  <span class="icon icon-folder" aria-hidden="true"></span>
                   <span class="path-text" id="destination-path" dir="auto" data-i18n="besideInputs">کنار فایل‌های ورودی</span>
                   <button type="button" class="btn icon-only" id="choose-destination" aria-label="انتخاب پوشهٔ خروجی" data-i18n-label="chooseOutputFolder" title="انتخاب پوشهٔ خروجی" data-i18n-title="chooseOutputFolder"><span class="icon icon-edit" aria-hidden="true"></span></button>
                 </div>
@@ -183,9 +183,9 @@
 
       <section id="conversion-view" class="workspace-view" aria-labelledby="conversion-title">
         <section class="queue-workspace" aria-labelledby="queue-title">
-          <div id="drop-zone" class="drop-zone motion-trigger">
+          <div id="drop-zone" class="drop-zone">
             <div class="drop-content">
-              <div class="drop-glyph" aria-hidden="true"><span class="motion-icon motion-film"><span class="icon icon-clapper"></span></span></div>
+              <div class="drop-glyph" aria-hidden="true"><span class="icon icon-clapper"></span></div>
               <div class="drop-text">
                 <h1 id="conversion-title" data-i18n="dropVideos">ویدیوها را اینجا رها کنید</h1>
                 <p data-i18n="dropNote">می‌توانید چند فایل را هم‌زمان اضافه کنید.</p>
@@ -380,7 +380,7 @@
         <progress class="queue-progress" max="100" value="0" aria-label="پیشرفت تبدیل" data-i18n-label="conversionProgress" hidden></progress>
       </td>
       <td class="queue-actions"><div class="queue-tools">
-        <button type="button" class="btn icon-only row-output-button motion-trigger" aria-label="تنظیم خروجی این ویدیو" data-i18n-label="editOutputOptions" title="تنظیم خروجی این ویدیو" data-i18n-title="editOutputOptions"><span class="motion-icon motion-settings" aria-hidden="true"><span class="icon icon-settings"></span></span></button>
+        <button type="button" class="btn icon-only row-output-button" aria-label="تنظیم خروجی این ویدیو" data-i18n-label="editOutputOptions" title="تنظیم خروجی این ویدیو" data-i18n-title="editOutputOptions"><span class="icon icon-settings" aria-hidden="true"></span></button>
         <button type="button" class="btn icon-only play-output" aria-label="پخش خروجی" data-i18n-label="playOutput" title="پخش خروجی" data-i18n-title="playOutput" hidden>
           <span class="icon icon-play" aria-hidden="true"></span>
         </button>

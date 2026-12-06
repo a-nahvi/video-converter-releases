@@ -1,7 +1,7 @@
 <div align="center">
   <h1>Video Converter</h1>
   <p>Batch video conversion for Windows and Linux. Export encrypted HLS, MP4 and WebM on your device, with optional ZIP per video and an English or Persian interface.</p>
-  <h2><a href="https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.2/VideoConverter-1.9.2-windows-x64-setup.exe">Download for Windows x64</a></h2>
+  <h2><a href="https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.3/VideoConverter-1.9.3-windows-x64-setup.exe">Download for Windows x64</a></h2>
   <p><a href="#linux-x64">Linux packages</a> · <a href="README.fa.md">راهنمای فارسی</a> · <a href="https://github.com/a-nahvi/video-converter-releases/releases/latest">Latest release</a></p>
 </div>
 
@@ -14,9 +14,9 @@
 
 | Download | Use on | Install or run |
 | --- | --- | --- |
-| [AppImage](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.2/VideoConverter-1.9.2-linux-x64.AppImage) | Linux x64 with glibc 2.35 or later | `chmod +x VideoConverter-1.9.2-linux-x64.AppImage` then `./VideoConverter-1.9.2-linux-x64.AppImage` |
-| [DEB](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.2/VideoConverter-1.9.2-linux-x64.deb) | Ubuntu 22.04+, Debian 12+ | `sudo apt install ./VideoConverter-1.9.2-linux-x64.deb` |
-| [RPM](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.2/VideoConverter-1.9.2-linux-x64.rpm) | Fedora x64 | `sudo dnf install ./VideoConverter-1.9.2-linux-x64.rpm` |
+| [AppImage](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.3/VideoConverter-1.9.3-linux-x64.AppImage) | Linux x64 with glibc 2.35 or later | `chmod +x VideoConverter-1.9.3-linux-x64.AppImage` then `./VideoConverter-1.9.3-linux-x64.AppImage` |
+| [DEB](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.3/VideoConverter-1.9.3-linux-x64.deb) | Ubuntu 22.04+, Debian 12+ | `sudo apt install ./VideoConverter-1.9.3-linux-x64.deb` |
+| [RPM](https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.3/VideoConverter-1.9.3-linux-x64.rpm) | Fedora x64 | `sudo dnf install ./VideoConverter-1.9.3-linux-x64.rpm` |
 
 On a system without FUSE 2, run the AppImage with `--appimage-extract-and-run`. The three packages include FFmpeg and FFprobe with the encoders used by the app. [Release notes and checksums](https://github.com/a-nahvi/video-converter-releases/releases/latest)
 
@@ -68,7 +68,7 @@ The packaging guide lists the Tauri libraries and FFmpeg build dependencies for 
 bash desktop/installer/build-linux.sh
 ```
 
-The build writes AppImage, DEB and RPM to `desktop/dist`. Official Windows and Linux packages include rendered Iconly assets and hover animations. A clean checkout uses text labels for controls when the publisher's artwork is unavailable. [Packaging guide](desktop/installer/README.md) · [Build and test workflow](.github/workflows/desktop.yml)
+The build writes AppImage, DEB and RPM to `desktop/dist`. Official Windows and Linux packages include static Iconly icons. A clean checkout uses text labels for controls when the publisher's artwork is unavailable. [Packaging guide](desktop/installer/README.md) · [Build and test workflow](.github/workflows/desktop.yml)
 
 ## License
 

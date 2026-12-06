@@ -18,6 +18,3 @@ for icon in "$source_dir"/*.svg; do
   name=$(basename -- "$icon" .svg)
   rsvg-convert --width 144 --height 144 --keep-aspect-ratio "$icon" > "$output_dir/$name.png"
 done
-for motion in film history folder settings refresh; do
-  install -m 644 -- "$source_dir/$motion-motion.png" "$output_dir/$motion-motion.png"
-done

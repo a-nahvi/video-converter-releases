@@ -18,14 +18,15 @@ fi
 mkdir -p icons "$desktop/dist"
 if [[ ${VC_PUBLISHER_BUILD:-0} == 1 ]]; then
   for asset in icons/icon.png ../frontend/vendor/app-icon.png \
-    ../frontend/vendor/iconly/{video,film-motion,history-motion,folder-motion,settings-motion,refresh-motion}.png; do
+    ../frontend/vendor/iconly/{video,film,time,folder,settings,refresh}.png; do
     if [[ ! -s "$asset" ]]; then
       printf 'The publisher artwork is missing: %s\n' "$asset" >&2
       exit 1
     fi
   done
-  if compgen -G '../frontend/vendor/iconly/*.svg' > /dev/null; then
-    printf 'The publisher build needs the rendered Iconly resources.\n' >&2
+  if compgen -G '../frontend/vendor/iconly/*.svg' > /dev/null ||
+     compgen -G '../frontend/vendor/iconly/*-motion.png' > /dev/null; then
+    printf 'Render the static Iconly PNGs in a fresh packaging directory.\n' >&2
     exit 1
   fi
 fi

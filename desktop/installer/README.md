@@ -18,7 +18,7 @@ bash desktop/installer/build-linux.sh
 
 ## آماده‌سازی آیکن‌های انتشار
 
-در نسخهٔ کاری ناشر، از SVGهای منتخب Iconly خروجی PNG رندر کنید. اسکریپت اطلس‌های انیمیشن را هم کنار PNGها قرار می‌دهد. مسیر خروجی در Git نادیده گرفته می‌شود. آیکن برنامه را در `desktop/frontend/vendor/app-icon.png` و `desktop/src-tauri/icons/icon.png` قرار دهید. ویندوز برای نصب‌کننده به `desktop/src-tauri/icons/icon.ico` هم نیاز دارد.
+در نسخهٔ کاری ناشر، از SVGهای منتخب Iconly در یک پوشهٔ ساخت تازه PNG ثابت رندر کنید. مسیر خروجی در Git نادیده گرفته می‌شود. آیکن برنامه را در `desktop/frontend/vendor/app-icon.png` و `desktop/src-tauri/icons/icon.png` قرار دهید. ویندوز برای نصب‌کننده به `desktop/src-tauri/icons/icon.ico` هم نیاز دارد.
 
 ```bash
 bash desktop/installer/render-iconly.sh "/path/to/publisher-artwork" desktop/frontend/vendor/iconly

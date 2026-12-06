@@ -1,6 +1,6 @@
 [package]
 name = "video-converter"
-version = "1.9.2"
+version = "1.9.3"
 description = "A desktop workbench for local video conversion"
 license = "MIT"
 edition = "2024"

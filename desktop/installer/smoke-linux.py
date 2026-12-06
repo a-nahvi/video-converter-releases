@@ -52,23 +52,28 @@ def ready():
 def check_branding(session, js):
     wait_until(lambda: js("return !document.documentElement.classList.contains('text-actions')"),
                "packaged Iconly assets")
-    icons = js("return [...document.querySelectorAll('.app-nav .motion-icon')].map(icon => "
-               "[getComputedStyle(icon.querySelector('.icon')).maskImage, "
-               "getComputedStyle(icon, '::after').maskImage]);")
-    assert len(icons) == 4 and all("vendor/iconly/" in value for pair in icons for value in pair), icons
-    for selector in (".app-nav #conversion-nav", ".app-nav #history-nav", ".app-nav #settings-nav", ".app-nav #updates-nav"):
+
+    def icon_state(selector):
+        return js("const icon = document.querySelector(arguments[0] + ' .icon'); "
+                  "const bounds = icon.getBoundingClientRect(); "
+                  "const style = getComputedStyle(icon); "
+                  "return [style.maskImage, style.opacity, style.transform, style.animationName, "
+                  "bounds.x, bounds.y, bounds.width, bounds.height];", selector)
+
+    for selector in ("#conversion-nav", "#history-nav", "#settings-nav", "#updates-nav", "#drop-zone", "#drop-choose"):
+        before = icon_state(selector)
+        assert "vendor/iconly/" in before[0] and before[1:4] == ["1", "none", "none"], before
+        assert before[6] > 0 and before[7] > 0, before
         x, y = js("const box = document.querySelector(arguments[0]).getBoundingClientRect(); "
                   "return [Math.round(box.x + box.width/2), Math.round(box.y + box.height/2)];", selector)
         request("POST", session + "/actions", {"actions": [{
             "type": "pointer", "id": "mouse", "parameters": {"pointerType": "mouse"},
             "actions": [{"type": "pointerMove", "duration": 200, "x": x, "y": y}],
         }]})
-        wait_until(lambda: js("const item = document.querySelector(arguments[0]); "
-                              "return item.matches(':hover') && "
-                              "getComputedStyle(item.querySelector('.motion-icon'), '::after').animationName "
-                              "=== 'iconly-frames';", selector), f"Iconly hover in {selector}")
-    assert js("return getComputedStyle(document.querySelector('#drop-choose .icon')).display !== 'none'")
-    print("Iconly action buttons and all four navigation hover animations passed", flush=True)
+        wait_until(lambda: js("return document.querySelector(arguments[0]).matches(':hover');", selector),
+                   f"Iconly hover in {selector}")
+        assert icon_state(selector) == before, f"Icon moved or changed frames on hover in {selector}"
+    print("Iconly glyphs are visible and keep their positions and masks on hover", flush=True)
 
 
 def verify_output(folder, output, output_format, zipped, ffmpeg):
