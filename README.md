@@ -1,14 +1,19 @@
 <div align="center">
   <h1>Video Converter</h1>
   <p>Batch video conversion for Windows and Linux. Export encrypted HLS, MP4 and WebM on your device, with optional ZIP per video and an English or Persian interface.</p>
-  <h2><a href="https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.3/VideoConverter-1.9.3-windows-x64-setup.exe">Download for Windows x64</a></h2>
-  <p><a href="#linux-x64">Linux packages</a> · <a href="README.fa.md">راهنمای فارسی</a> · <a href="https://github.com/a-nahvi/video-converter-releases/releases/latest">Latest release</a></p>
+  <p>
+    <a href="https://apps.microsoft.com/detail/9MSWN39VTKMW"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get Video Converter from the Microsoft Store" width="161" height="44"></a>
+  </p>
+  <p><strong><a href="https://github.com/a-nahvi/video-converter-releases/releases/download/v1.9.3/VideoConverter-1.9.3-windows-x64-setup.exe">Windows x64 installer (.exe)</a></strong> · <strong><a href="#linux-x64">Linux packages</a></strong></p>
+  <p><a href="README.fa.md">راهنمای فارسی</a> · <a href="https://github.com/a-nahvi/video-converter-releases/releases/latest">Latest release</a></p>
 </div>
 
 ## Install on Windows
 
-1. Run the **Windows x64** installer above. For a new installation, select a folder in **Choose Install Location**. For an upgrade, close the app and run the installer to update the existing installation in place.
-2. Open **Video Converter** from the Start menu. Setup downloads Microsoft Edge WebView2 if needed.
+- **[Microsoft Store](https://apps.microsoft.com/detail/9MSWN39VTKMW)** — Install Video Converter for free and get updates through the Store.
+- **Windows x64 installer** — Run the `.exe` above to choose an installation folder. To upgrade an existing installation, close the app and run the installer again. Setup downloads Microsoft Edge WebView2 if needed.
+
+Open **Video Converter** from the Start menu.
 
 ## Linux x64
 
@@ -43,9 +48,14 @@ ZIP packaging and HLS are enabled by default, with 10-second segments, AES-128 e
 
 ## Updates and local processing
 
-With automatic checks enabled, the app checks public GitHub release files at launch and every six hours while open and announces new versions. Use **Settings → Basic** to change this preference or **Updates** to check manually. On Windows and AppImage, choose **Download and install** to get the signed installer. The app verifies the signature and installs when the queue is idle. On DEB and RPM, the **Updates** page opens the matching package for installation with the system package manager. If an earlier Windows version asks for a GitHub token, run the current installer once to migrate. [Release history](https://github.com/a-nahvi/video-converter-releases/releases)
+If you installed Video Converter from **Microsoft Store**, select **Updates → Open Microsoft Store** to check for updates.
 
-Conversion, filename transliteration, playback and history run on your device. The updater connects to GitHub over HTTPS. Video Converter is built with Rust and Tauri and uses FFmpeg for encoding. Bundled libraries and FFmpeg source information are listed in the [third-party notices](docs/third-party.md).
+If you installed the app from **GitHub**, it can check [GitHub Releases](https://github.com/a-nahvi/video-converter-releases/releases) over HTTPS at launch and every six hours while open. Turn automatic checks on or off in **Settings → Basic** or check manually in **Updates**.
+
+- **Windows installer and AppImage** — Choose **Download and install**. The app verifies the signature and installs when the queue is idle. If an older Windows version asks for a GitHub token, run the current installer once to migrate.
+- **DEB and RPM** — Open the matching package from **Updates** and install it with your system package manager.
+
+Conversion, filename transliteration, playback and history run on your device. Video Converter is built with Rust and Tauri and uses FFmpeg for encoding. Bundled libraries and FFmpeg source information are listed in the [third-party notices](docs/third-party.md).
 
 ## Build from source
 

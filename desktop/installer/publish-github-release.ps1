@@ -85,9 +85,13 @@ if (!$release) {
     $releaseBody = @'
 ## Windows x64
 
+[![Get Video Converter from the Microsoft Store](https://get.microsoft.com/images/en-us%20dark.svg)](https://apps.microsoft.com/detail/9MSWN39VTKMW)
+
+[Install free from Microsoft Store · نصب رایگان از استور](https://apps.microsoft.com/detail/9MSWN39VTKMW) — Updates come through the Store.
+
 ### [Download the Windows installer · دانلود ویندوز]({0}/{1})
 
-Run the installer to choose an installation folder or replace an existing installation in place. The app can also update itself.
+Choose an installation folder or upgrade an existing installation in place. This edition supports signed updates from GitHub Releases.
 
 ## Linux x64 · لینوکس
 
